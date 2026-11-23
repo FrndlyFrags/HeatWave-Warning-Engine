@@ -1,56 +1,96 @@
-/* Hallmark · shared design tokens */
+/* ===================================================================
+   THERMAENGINE — DESIGN TOKENS
+   Single source of truth for colors, type, spacing, motion, radii
+   =================================================================== */
 
 :root {
-  /* Color — Kiln theme (dark warm) */
-  --color-paper: #0e0d0b;
-  --color-paper-muted: #161410;
-  --color-ink: #f5f0e8;
-  --color-ink-muted: #a89f91;
-  --color-accent: #f5c924;
+  /* ── Color palette ─────────────────────────────────────────────────── */
+  --color-paper:    #0e0d0b;
+  --color-paper-2:  #161410;
+  --color-paper-3:  #1e1c18;
+  --color-ink:      #f5f0e8;
+  --color-ink-2:    #c8beb0;          /* secondary body text            */
+  --color-muted:    #a89f91;          /* labels, captions               */
+  --color-accent:   #f5c924;          /* primary brand                  */
+  --color-accent-ink: var(--color-paper); /* dark text on accent bg       */
   --color-accent-dim: rgba(245, 201, 36, 0.15);
-  --color-border: rgba(245, 201, 36, 0.2);
-  --color-focus: var(--color-accent);
+  --color-focus:    var(--color-accent);
+  --color-success:  #4ade80;
+  --color-cool:     #60a5fa;
 
-  /* Tier colors */
-  --tier-1: #4ade80;
-  --tier-2: #86efac;
-  --tier-3: #facc15;
-  --tier-4: #fb923c;
-  --tier-5: #f87171;
+  /* Rule lines / hairlines */
+  --color-rule:        rgba(245, 201, 36, 0.20);
+  --color-rule-2:      rgba(245, 201, 36, 0.40);
+  --rule-hair:         0.5px;
 
-  /* Typography */
+  /* Heat-tier colours (aligned with risk-engine.js tier colors)       */
+  --heat-0:  #4ade80;  /* Low       */
+  --heat-1:  #86efac;
+  --heat-2:  #facc15;  /* Moderate  */
+  --heat-3:  #fb923c;
+  --heat-4:  #ef4444;  /* High      */
+  --heat-5:  #f87171;  /* Extreme   */
+  --heat-6:  #ec4899;  /* Critical  */
+
+  /* ── Typography ────────────────────────────────────────────────────── */
   --font-display: 'Boska', Georgia, serif;
-  --font-body: 'Geist', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', monospace;
-
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-md: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.5rem;
-  --text-2xl: 2rem;
-  --text-3xl: 2.5rem;
-  --text-4xl: 3.5rem;
-  --text-display: clamp(2.5rem, 6vw, 5rem);
+  --font-body:    'Geist', system-ui, sans-serif;
+  --font-mono:    'Geist Mono', monospace;
+  --font-outlier: 'Space Grotesk', var(--font-body);
 
   --display-weight: 500;
   --tracking-display: -0.02em;
 
-  /* Spacing */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2rem;
-  --space-2xl: 3rem;
-  --space-3xl: 4rem;
+  --text-xs:  0.75rem;
+  --text-sm:  0.875rem;
+  --text-md:  1rem;
+  --text-lg:  1.25rem;
+  --text-xl:  1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: 2.5rem;
+  --text-4xl: 3.5rem;
+  --text-display: clamp(2.5rem, 6vw, 5rem);
+  --text-display-s: var(--text-xl);
+  --text-section: clamp(1.5rem, 3vw, 2.25rem);
+  --text-title:   var(--text-lg);
+  --text-lead:    var(--text-lg);
 
-  /* Border radius */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* ── Spacing scale ─────────────────────────────────────────────────── */
+  --space-2xs:  0.125rem;
+  --space-xs:   0.25rem;
+  --space-sm:   0.5rem;
+  --space-md:   1rem;
+  --space-lg:   1.5rem;
+  --space-xl:   2rem;
+  --space-2xl:  3rem;
+  --space-3xl:  4rem;
 
-  /* Transitions */
+  --section-gap:    var(--space-2xl);
+  --section-gap-l:  var(--space-3xl);
+  --section-gap-s:  var(--space-lg);
+
+  /* ── Layout ────────────────────────────────────────────────────────── */
+  --container: 1200px;
+  --gutter:    var(--space-lg);
+
+  /* ── Radius ────────────────────────────────────────────────────────── */
+  --radius-sm:  4px;
+  --radius-md:  8px;
+  --radius-lg:  12px;
+  --radius-pill: 999px;
+  --radius-card: var(--radius-lg);
+  --radius-well: var(--radius-lg);
+
+  /* ── Shadows ───────────────────────────────────────────────────────── */
+  --shadow-card: 0 8px 32px rgba(0,0,0,0.4);
+
+  /* ── Z-index scale ─────────────────────────────────────────────────── */
+  --z-sticky-nav: 100;
+
+  /* ── Motion ────────────────────────────────────────────────────────── */
+  --dur-micro: 100ms;
+  --dur-short: 180ms;
   --transition-fast: 150ms ease;
   --transition-normal: 250ms ease;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
