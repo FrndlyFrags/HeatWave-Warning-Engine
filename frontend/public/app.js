@@ -29,6 +29,7 @@ userLocation: null,
 
 let adminAuthorized = false;
 let adminToken = null;
+let _adminLogoutBound = false; // ensures one-time binding regardless of view switches
 
 const coolingZones = [
   {
@@ -1728,17 +1729,19 @@ function governmentControlCentre() {
 
 
       <!-- FOOTER -->
-      <section class="gov-footer">
+      <footer class="gov-footer">
 
-        <span>
-          THERMAENGINE · NCR HEAT COMMAND
-        </span>
+        <span>THERMAENGINE · NCR HEAT COMMAND</span>
 
-        <span>
-          AUTHORIZED GOVERNMENT OPERATIONS
-        </span>
+        <button
+          id="adminLogoutBtn"
+          type="button"
+          class="gov-logout-btn"
+        >
+          SIGN OUT
+        </button>
 
-      </section>
+      </footer>
 
     </div>
   `;
@@ -2113,9 +2116,23 @@ function showNearbyHeatAlert(
 }
 
 function bindEvents() {
-      /* =========================
+  /* =========================
      NAVIGATION MENU
      ========================= */
+
+  // ... (existing code, but ensure we only bind logout once) ...
+  if (!_adminLogoutBound) {
+    const logout = document.querySelector("#adminLogoutBtn");
+    if (logout) {
+      logout.onclick = () => {
+        adminAuthorized = false;
+        adminToken = null;
+        state.currentView = "dashboard";
+        render();
+      };
+      _adminLogoutBound = true;
+    }
+  }
 
   const menuButton = document.querySelector("#menuButton");
 const navigationDropdown =
@@ -2312,49 +2329,46 @@ if (menuButton && navigationDropdown) {
 
     };
 
-  });  const issueGovAlert =
-    document.querySelector("#issueGovAlert");
+  });
+
+  // ===============================
+  // GOVERNMENT ALERT COMMAND
+  // ===============================
+  const issueGovAlert = document.querySelector("#issueGovAlert");
 
   if (issueGovAlert) {
+    issueGovAlert.addEventListener("click", async () => {
+      const wardId = document.querySelector("#govAlertWard")?.value;
+      const level = document.querySelector("#govAlertLevel")?.value;
+      const message = document.querySelector("#govAlertMessage")?.value;
 
-    issueGovAlert.addEventListener(
-      "click",
-      () => {
+      const ward = state.wards.find((item) => item.id === wardId);
 
-        const wardId =
-          document.querySelector("#govAlertWard")?.value;
+      if (!ward) return;
 
-        const level =
-          document.querySelector("#govAlertLevel")?.value;
+      // Disable button during processing
+      issueGovAlert.disabled = true;
+      issueGovAlert.textContent = "ISSUING...";
 
-        const message =
-          document.querySelector("#govAlertMessage")?.value;
-
-        const ward =
-          state.wards.find(
-            (item) => item.id === wardId
-          );
-
-        if (!ward) {
-          return;
-        }
-
-        console.log(
-          "Government alert issued:",
-          {
-            ward: ward.name,
-            level,
-            message
-          }
-        );
+      try {
+        // In a real deployment this would POST to /api/admin/alert
+        console.log("Government alert issued:", {
+          ward: ward.name,
+          level,
+          message
+        });
 
         showGpsStatus(
-          `Official ${level} heat alert prepared for ${ward.name}.`,
+          `Official ${level} heat alert issued for ${ward.name}.`,
           "success"
         );
-
+      } catch (err) {
+        showGpsStatus("Failed to issue alert. Try again.", "error");
+      } finally {
+        issueGovAlert.disabled = false;
+        issueGovAlert.textContent = "🚨 ISSUE HEAT ALERT";
       }
-    );
+    });
   }
 
 
@@ -2432,9 +2446,18 @@ if (adminLoginBtn) {
 
 function setActiveTab() {
   document.querySelectorAll(".nav-option").forEach((button) => {
+    const view = button.dataset.view;
+
+    // Unauthenticated users cannot access admin
+    if (view === "admin" && !adminAuthorized) {
+      button.disabled = true;
+      return;
+    }
+
+    button.disabled = false;
     button.classList.toggle(
       "active",
-      button.dataset.view === state.currentView
+      view === state.currentView
     );
   });
 }

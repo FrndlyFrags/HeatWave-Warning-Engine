@@ -2732,10 +2732,34 @@ main {
 .gov-footer {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   padding: 8px 4px;
   font-size: 8px;
   letter-spacing: 1px;
   opacity: .35;
+}
+
+.gov-logout-btn {
+  background: transparent;
+  border: 1px solid var(--color-border, rgba(255,255,255,.15));
+  color: var(--color-faint, #94a3b8);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.gov-logout-btn:hover {
+  background: rgba(255,255,255,.06);
+  color: var(--color-muted, #cbd5e1);
+}
+
+.nav-option[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 
