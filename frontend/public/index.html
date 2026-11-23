@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Real-time heat command dashboard for Delhi NCR wards. Monitor thermal stress scores, cooling infrastructure, risk logic and emergency directives live.">
+  <title>ThermaEngine | Heat Command</title>
+  <style>/* Hallmark · inline floor */html,body{overflow-x:clip}:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}</style>
+  <link rel="stylesheet" href="/styles.css">
+  <link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css"
+/>
+</head>
+<body>
+
+  <header class="top-header">
+
+    <div class="brand">
+      <span class="radar">◉</span>
+
+      <span>
+        Therma<span>AI</span>
+      </span>
+
+      <small> DELHI NCR HEAT COMMAND</small>
+    </div>
+
+    <div class="live">
+      ● LIVE DEMO
+    </div>
+
+    <label class="ward-picker">
+      Ward
+      <select id="wardSelect"></select>
+    </label>
+
+    <button id="simulate">
+      Simulate heatwave
+    </button>
+
+
+  </header>
+
+  <!-- LEFT NAVIGATION -->
+
+  <div class="navigation-menu">
+
+    <button
+      id="menuButton"
+      class="menu-button"
+      type="button"
+      aria-label="Open navigation"
+    >
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+
+    <div
+      id="navigationDropdown"
+      class="navigation-dropdown"
+    >
+
+      <div class="navigation-title">
+        NAVIGATION
+      </div>
+
+      <button
+        data-view="dashboard"
+        class="nav-option"
+      >
+        <span>▣</span>
+        <span>Dashboard</span>
+      </button>
+
+      <button
+        data-view="logic"
+        class="nav-option"
+      >
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7.5 1L1.5 13h12L7.5 1z"/><path d="M7.5 6v3M7.5 10.5v.5"/></svg>
+        <span>Risk Logic</span>
+      </button>
+
+      <button
+        data-view="resources"
+        class="nav-option"
+      >
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M5 7h6M5 10h4"/></svg>
+        <span>Shelters</span>
+      </button>
+
+      <button
+        data-view="citizen"
+        class="nav-option"
+      >
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M8 9c-3.3 0-6 1.8-6 4v1h12v-1c0-2.2-2.7-4-6-4z"/></svg>
+        <span>Citizen View</span>
+      </button>
+
+      <button
+        data-view="admin"
+        class="nav-option"
+      >
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M2.93 2.93l1.41 1.41M11.66 11.66l1.41 1.41M2.93 13.07l1.41-1.41M11.66 4.34l1.41-1.41"/></svg>
+        <span>Admin</span>
+      </button>
+
+    </div>
+
+  </div>
+
+  <main>
+    <section class="notice">
+      <b>DEMO MODE</b>
+      <span>Same temperature does not mean the same risk everywhere.</span>
+    </section>
+
+    <section class="timeline">
+      <svg id="play" class="play-btn" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="3,2 14,8 3,14"/></svg>
+      <input id="hour" type="range" min="0" max="23" value="14">
+      <strong id="timeLabel">14:00 IST</strong>
+      <span id="phase"></span>
+    </section>
+
+    <div id="app"></div>
+  </main>
+
+  <div id="toast"></div>
+  <!-- ThermaAI -->
+<div id="thermaAI">
+  <button id="thermaAIButton" class="therma-ai-button">
+    <span class="therma-ai-icon">✦</span>
+    <span>ThermaAI</span>
+  </button>
+
+  <div id="thermaAIChat" class="therma-ai-chat">
+
+    <div class="therma-ai-header">
+      <div>
+        <div class="therma-ai-title">
+          <span>✦</span> THERMAAI
+        </div>
+        <div class="therma-ai-subtitle">
+          MCD Heat Command Assistant
+        </div>
+      </div>
+
+      <button id="thermaAIClose" class="therma-ai-close">
+        ×
+      </button>
+    </div>
+
+    <div id="thermaAIMessages" class="therma-ai-messages">
+
+      <div class="therma-ai-message ai">
+        <div class="message-label">THERMAAI</div>
+        <div>
+          Hello. I can help analyse ward heat risk, population exposure,
+          cooling infrastructure and recommended government actions.
+        </div>
+      </div>
+
+      <div class="therma-ai-suggestions">
+
+        <button class="ai-suggestion">
+          Which wards need immediate action?
+        </button>
+
+        <button class="ai-suggestion">
+          Explain the current highest-risk ward
+        </button>
+
+        <button class="ai-suggestion">
+          Where should cooling resources be deployed?
+        </button>
+
+        <button class="ai-suggestion">
+          What should MCD do during extreme heat?
+        </button>
+
+      </div>
+
+    </div>
+
+    <div class="therma-ai-input-area">
+
+      <input
+        id="thermaAIInput"
+        type="text"
+        placeholder="Ask ThermaAI..."
+        autocomplete="off"
+      />
+
+      <button id="thermaAISend">
+        ➤
+      </button>
+
+    </div>
+
+  </div>
+</div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+  <script type="module" src="/app.js"></script>
+  <script src="/map3d.js"></script>
+</body>
+</html>

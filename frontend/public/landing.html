@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <!-- Hallmark · waived 26b · no aria-disabled or form controls requiring active states -->
+  <style>/* Hallmark · inline floor */html,body{overflow-x:clip}:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}</style>
+  <title>ThermaEngine: Delhi NCR Heat Intelligence</title>
+  <meta name="description" content="Real-time thermal stress monitoring for Delhi wards. Track heat risk, cooling zones and emergency directives on the operational dashboard.">
+  <link rel="stylesheet" href="/landing.css">
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=boska@500&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:var(--color-paper);color:var(--color-ink);align-items:center;justify-content:center;font-family:var(--font-body);padding:var(--space-lg);visibility:hidden;">
+    This page requires JavaScript to render.
+  </div>
+
+  <!-- NAV BANNER -->
+  <header class="nav-banner">
+    <div class="container nav-inner">
+      <a class="wordmark" href="/">therma<span>engine</span></a>
+      <nav class="nav-links">
+        <a href="#readings">readings</a>
+        <a href="#logic">risk logic</a>
+        <a href="#map-preview">live map</a>
+      </nav>
+      <a class="btn btn--primary" href="/dashboard">launch</a>
+    </div>
+  </header>
+
+  <!-- HERO: BANNER -->
+  <section class="hero-banner">
+    <div class="container">
+      <div class="hero-grid">
+        <div class="hero-text">
+          <h1 class="display-xl">heat risk is<br><span class="accent-fill">hyperlocal</span></h1>
+          <p class="lead">
+            Scores every Delhi ward on real physiological heat stress.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn--primary" href="/dashboard">launch command</a>
+            <a class="btn btn--ghost" href="#readings">view readings</a>
+          </div>
+          <div class="hero-meta">
+            <span class="meta-line"><strong class="num">22</strong> wards</span>
+            <span class="meta-line"><strong class="num">5</strong> tiers</span>
+            <span class="meta-line">delhi ncr</span>
+          </div>
+        </div>
+
+        <!-- LIVE THERMAL READOUT CARD -->
+        <div class="thermal-readout well">
+          <div class="readout-header">
+            <span class="readout-label">live assessment</span>
+            <span class="status-dot keep-motion"></span>
+          </div>
+          <div class="readout-temp">
+            <span class="num display-xl" id="liveTemp">43.8</span>
+            <span class="unit">°c · wazirpur</span>
+          </div>
+          <div class="readout-metrics">
+            <div class="metric-row">
+              <span class="metric-label">wbgt</span>
+              <span class="metric-val num">33.7</span>
+            </div>
+            <div class="metric-row">
+              <span class="metric-label">heat index</span>
+              <span class="metric-val num">52</span>
+            </div>
+            <div class="metric-row">
+              <span class="metric-label">utci</span>
+              <span class="metric-val num">46.8</span>
+            </div>
+          </div>
+          <div class="heat-ramp">
+            <div class="ramp-track">
+              <div class="ramp-fill" style="width:92%"></div>
+              <div class="ramp-thumb" style="left:92%"></div>
+            </div>
+            <div class="ramp-labels">
+              <span>cool</span><span>moderate</span><span>high</span><span>extreme</span>
+            </div>
+          </div>
+          <div class="active-alert">
+            <span class="alert-badge alert--critical">tier 5 extreme</span>
+            <span class="alert-text">midday labor pause 11:30 to 16:30</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: TODAY READINGS -->
+  <section class="section" id="readings">
+    <div class="container">
+      <h2 class="section-head">today readings</h2>
+      <p class="section-lead">Ward risk scores based on physiological stress rather than simple temperature.</p>
+
+      <div class="readings-table">
+        <div class="table-header">
+          <span class="th">ward</span>
+          <span class="th">htsi</span>
+          <span class="th">tier</span>
+          <span class="th">trigger</span>
+        </div>
+        <div class="table-row row--extreme">
+          <span class="td-name">wazirpur</span>
+          <span class="td-num">89.6</span>
+          <span class="td-tier">5</span>
+          <span class="td-trigger">62% outdoor workers</span>
+        </div>
+        <div class="table-row row--high">
+          <span class="td-name">seelampur</span>
+          <span class="td-num">82.1</span>
+          <span class="td-tier">4</span>
+          <span class="td-trigger">52% tin roofs</span>
+        </div>
+      </div>
+
+      <div class="section-footer">
+        <a class="link-arrow" href="/dashboard">view all wards</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: HOW THE ENGINE WORKS -->
+  <section class="section section--dark" id="logic">
+    <div class="container">
+      <h2 class="section-head">risk methodology</h2>
+      <p class="section-lead">Three weighted metrics combine into a single human thermal stress score.</p>
+
+      <div class="pipeline">
+        <div class="step">
+          <div class="step-number">01</div>
+          <h3 class="step-title">thermal load</h3>
+          <p class="step-desc">Wet-bulb globe temperature combines ambient heat, humidity and solar load.</p>
+          <div class="step-figure">
+            <span class="num display-s">33.7</span>
+          </div>
+        </div>
+        <div class="arrow-step">→</div>
+        <div class="step">
+          <div class="step-number">02</div>
+          <h3 class="step-title">exposure</h3>
+          <p class="step-desc">Tin roofing, canyon depth and lack of tree canopy raise local heat.</p>
+          <div class="step-figure">
+            <span class="num display-s">43.4</span>
+          </div>
+        </div>
+        <div class="arrow-step">→</div>
+        <div class="step">
+          <div class="step-number">03</div>
+          <h3 class="step-title">vulnerability</h3>
+          <p class="step-desc">Age distribution and outdoor worker share weight the consequence.</p>
+          <div class="step-figure">
+            <span class="num display-s">62%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="weight-note">
+        <span>weights</span>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <code class="mono">thermal: 0.50</code>
+          <code class="mono">exposure: 0.30</code>
+          <code class="mono">vulnerability: 0.20</code>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <span class="wordmark">therma<span>engine</span></span>
+          <p class="footer-tagline">heatwave warning system for delhi ncr</p>
+        </div>
+        <div class="footer-links">
+          <a href="/dashboard">dashboard</a>
+          <a href="/dashboard?view=citizen">citizen view</a>
+          <a href="/dashboard?view=admin">command centre</a>
+        </div>
+        <div class="footer-data">
+          <p>sources: india meteorological department, delhi mcd records</p>
+          <p class="copyright">© 2026 thermaengine, not for emergency use</p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
