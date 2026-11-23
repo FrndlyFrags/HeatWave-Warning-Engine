@@ -17,6 +17,10 @@ userLocation: null,
   gpsWatchId: null,
   gpsRetryTimer: null,
   lastRiskAlertWard: null,
+
+  // Timers — tracked for cleanup
+  _mapClockTimer: null,
+  _weatherPollTimer: null,
 };
 // ===============================
 // 🔐 ADMIN AUTHORIZATION
@@ -2124,13 +2128,6 @@ if (menuButton && navigationDropdown) {
     event.stopPropagation();
 
     navigationDropdown.classList.toggle("open");
-
-    console.log(
-      "THERMAENGINE navigation:",
-      navigationDropdown.classList.contains("open")
-        ? "OPEN"
-        : "CLOSED"
-    );
   };
 
 }document.querySelectorAll(".nav-option").forEach((button) => {
@@ -2140,8 +2137,6 @@ if (menuButton && navigationDropdown) {
     const view = button.dataset.view;
 
     if (!view) return;
-
-    console.log("ThermaEngine navigation:", view);
 
     state.currentView = view;
 
@@ -2708,21 +2703,28 @@ if (state.currentView === "admin") {
   }
 
 }
-setActiveTab();
+  setActiveTab();
   bindEvents();
 
   if (state.currentView === "map") {
     initialiseRealMap();
-updateMapLiveClock();
+    // Start clock only when map is active; stop it otherwise
+    if (!state._mapClockTimer) {
+      state._mapClockTimer = setInterval(updateMapLiveClock, 1000);
+    }
+  } else {
+    clearInterval(state._mapClockTimer);
+    state._mapClockTimer = null;
+    stopAutomaticGPS();
   }
   const map2dBtn = document.querySelector("#map2dBtn");
-const map3dBtn = document.querySelector("#toggle3d");
+  const map3dBtn = document.querySelector("#toggle3d");
 
-if (map2dBtn) {
-  map2dBtn.addEventListener("click", () => {
-    if (window.heatwave3DMap) {
-      window.heatwave3DMap.remove();
-      window.heatwave3DMap = null;
+  if (map2dBtn) {
+    map2dBtn.addEventListener("click", () => {
+      if (window.heatwave3DMap) {
+        window.heatwave3DMap.remove();
+        window.heatwave3DMap = null;
     }
 
     initialiseRealMap();
@@ -2828,6 +2830,17 @@ hourSlider.addEventListener("input", async (event) => {
   timeLabel.textContent = `${String(state.hour).padStart(2, "0")}:00 IST`;
   await loadWards();
 });
+function stopAutomaticGPS() {
+  if (state.gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(state.gpsWatchId);
+    state.gpsWatchId = null;
+  }
+  if (state.gpsRetryTimer) {
+    clearTimeout(state.gpsRetryTimer);
+    state.gpsRetryTimer = null;
+  }
+}
+
 function startAutomaticGPS() {
 
   if (!navigator.geolocation) {
@@ -2916,11 +2929,8 @@ document.querySelector("#simulate").addEventListener("click", async () => {
   const simulateButton = document.querySelector("#simulate");
   if (!simulateButton) return;
 
-  // Prevent double-firing by using once:true or removing listener
-  simulateButton.removeEventListener("click", arguments.callee);
-  simulateButton.addEventListener("click", async () => {}, { once: true });
-
-  console.log("🔥 SIMULATION BUTTON CLICKED");
+  // Prevent double-firing: disable button during simulation
+  simulateButton.disabled = true;
 
   state.currentView = "map";
   state.heatwaveSimulation = true;
@@ -2962,6 +2972,9 @@ document.querySelector("#simulate").addEventListener("click", async () => {
   }
 
   console.log("🔥 SIMULATION FINISHED");
+
+  // Re-enable button
+  simulateButton.disabled = false;
 });
 
 const exportButton = document.querySelector("#export");
@@ -2971,24 +2984,29 @@ if (exportButton) {
     window.open(`/api/export/geojson?hour=${state.hour}`, "_blank");
   });
 }
-setInterval(async () => {
-  await loadLiveWeather();
 
-  if (state.currentView === "dashboard") {
-    render();
+// Weather poll — update data without forcing full re-render unless on dashboard
+state._weatherPollTimer = setInterval(async () => {
+  await loadLiveWeather();
+  // Only trigger full re-render + GPS when actually on dashboard view
+  if (state.currentView === "dashboard" && !state._gpsStarted) {
+    state._gpsStarted = true;
     startAutomaticGPS();
+  } else if (state.currentView !== "dashboard") {
+    stopAutomaticGPS();
   }
-},  60 * 1000);
+}, 60 * 1000);
 
 async function initialiseApp() {
   await loadLiveWeather();
   await loadWards();
-setInterval(updateMapLiveClock, 1000);
+  // Clock timer lives in state for proper cleanup on view switch
+  state._mapClockTimer = setInterval(updateMapLiveClock, 1000);
 }
 initialiseApp()
   .then(() => {
     console.log("ThermaEngine: app initialization complete.");
-    startAutomaticGPS();
+    // Clock will run immediately via setInterval; don't double-start GPS here
   })
   .catch((error) => {
     console.error(
