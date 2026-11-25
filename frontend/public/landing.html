@@ -23,15 +23,16 @@
     <div class="container nav-inner">
       <a class="wordmark" href="/">therma<span>engine</span></a>
       <nav class="nav-links">
-        <a href="#readings">readings</a>
-        <a href="#logic">risk logic</a>
-        <a href="#map-preview">live map</a>
+        <a href="#risk">risk</a>
+        <a href="#weather">weather</a>
+        <a href="#safety">safety</a>
+        <a href="#cooling">cooling</a>
       </nav>
-      <a class="btn btn--primary" href="/dashboard">launch</a>
+      <a class="btn btn--primary" href="/dashboard">launch command</a>
     </div>
   </header>
 
-  <!-- HERO: BANNER -->
+  <!-- HERO: LIVE THERMAL READOUT -->
   <section class="hero-banner">
     <div class="container">
       <div class="hero-grid">
@@ -42,7 +43,7 @@
           </p>
           <div class="hero-actions">
             <a class="btn btn--primary" href="/dashboard">launch command</a>
-            <a class="btn btn--ghost" href="#readings">view readings</a>
+            <a class="btn btn--ghost" href="#risk">view ward risk</a>
           </div>
           <div class="hero-meta">
             <span class="meta-line"><strong class="num">22</strong> wards</span>
@@ -51,124 +52,77 @@
           </div>
         </div>
 
-        <!-- LIVE THERMAL READOUT CARD -->
-        <div class="thermal-readout well">
+        <!-- LIVE THERMAL READOUT CARD - NOW DYNAMIC -->
+        <div id="hero-readout" class="thermal-readout well">
           <div class="readout-header">
-            <span class="readout-label">sample readout<span class="label-demo">demo</span></span>
+            <span class="readout-label">live thermal readout<span class="label-demo">delhi ncr</span></span>
             <span class="status-dot"></span>
           </div>
           <div class="readout-temp">
-            <span class="num display-xl" id="liveTemp">43.8</span>
-            <span class="unit">°c · wazirpur</span>
+            <span class="num display-xl" id="liveTemp">--</span>
+            <span class="unit">HTSI · loading...</span>
           </div>
           <div class="readout-metrics">
             <div class="metric-row">
               <span class="metric-label">wbgt</span>
-              <span class="metric-val num">33.7</span>
+              <span class="metric-val num">--°C</span>
             </div>
             <div class="metric-row">
               <span class="metric-label">heat index</span>
-              <span class="metric-val num">52</span>
+              <span class="metric-val num">--°C</span>
             </div>
             <div class="metric-row">
               <span class="metric-label">utci</span>
-              <span class="metric-val num">46.8</span>
+              <span class="metric-val num">--°C</span>
             </div>
           </div>
           <div class="heat-ramp">
             <div class="ramp-track">
-              <div class="ramp-fill" style="width:92%"></div>
-              <div class="ramp-thumb" style="left:92%"></div>
+              <div class="ramp-fill" style="width:0%"></div>
+              <div class="ramp-thumb" style="left:0%"></div>
             </div>
             <div class="ramp-labels">
-              <span>cool</span><span>moderate</span><span>high</span><span>extreme</span>
+              <span>normal</span><span>moderate</span><span>high</span><span>extreme</span>
             </div>
           </div>
-          <div class="active-alert">
-            <span class="alert-badge alert--critical">tier 5 extreme</span>
-            <span class="alert-text">midday labor pause 11:30 to 16:30</span>
-          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION: TODAY READINGS -->
-  <section class="section" id="readings">
+  <!-- SECTION: CURRENT RISK -->
+  <section class="section" id="risk">
     <div class="container">
-      <h2 class="section-head">today readings</h2>
-      <p class="section-lead">Ward risk scores based on physiological stress rather than simple temperature.</p>
-
-      <div class="readings-table">
-        <div class="table-header">
-          <span class="th">ward</span>
-          <span class="th">htsi</span>
-          <span class="th">tier</span>
-          <span class="th">trigger</span>
-        </div>
-        <div class="table-row row--extreme">
-          <span class="td-name">wazirpur</span>
-          <span class="td-num">89.6</span>
-          <span class="td-tier">5</span>
-          <span class="td-trigger">62% outdoor workers</span>
-        </div>
-        <div class="table-row row--high">
-          <span class="td-name">seelampur</span>
-          <span class="td-num">82.1</span>
-          <span class="td-tier">4</span>
-          <span class="td-trigger">52% tin roofs</span>
-        </div>
-      </div>
-
-      <div class="section-footer">
-        <a class="link-arrow" href="/dashboard">view all wards</a>
-      </div>
+      <h2 class="section-head">current risk</h2>
+      <p class="section-lead">Real-time ward-level heat risk based on physiological stress.</p>
+      <div id="public-risk"></div>
     </div>
   </section>
 
-  <!-- SECTION: HOW THE ENGINE WORKS -->
-  <section class="section section--dark" id="logic">
+  <!-- SECTION: LIVE WEATHER -->
+  <section class="section section--dark" id="weather">
     <div class="container">
-      <h2 class="section-head">risk methodology</h2>
-      <p class="section-lead">Three weighted metrics combine into a single human thermal stress score.</p>
+      <h2 class="section-head">live weather</h2>
+      <p class="section-lead">Current environmental conditions across Delhi NCR.</p>
+      <div id="public-weather"></div>
+    </div>
+  </section>
 
-      <div class="pipeline">
-        <div class="step">
-          <div class="step-number">01</div>
-          <h3 class="step-title">thermal load</h3>
-          <p class="step-desc">Wet-bulb globe temperature combines ambient heat, humidity and solar load.</p>
-          <div class="step-figure">
-            <span class="num display-s">33.7</span>
-          </div>
-        </div>
-        <div class="arrow-step">→</div>
-        <div class="step">
-          <div class="step-number">02</div>
-          <h3 class="step-title">exposure</h3>
-          <p class="step-desc">Tin roofing, canyon depth and lack of tree canopy raise local heat.</p>
-          <div class="step-figure">
-            <span class="num display-s">43.4</span>
-          </div>
-        </div>
-        <div class="arrow-step">→</div>
-        <div class="step">
-          <div class="step-number">03</div>
-          <h3 class="step-title">vulnerability</h3>
-          <p class="step-desc">Age distribution and outdoor worker share weight the consequence.</p>
-          <div class="step-figure">
-            <span class="num display-s">62%</span>
-          </div>
-        </div>
-      </div>
+  <!-- SECTION: SAFETY ACTIONS -->
+  <section class="section" id="safety">
+    <div class="container">
+      <h2 class="section-head">heat safety</h2>
+      <p class="section-lead">Official guidance for protecting yourself during extreme heat.</p>
+      <div id="public-safety"></div>
+    </div>
+  </section>
 
-      <div class="weight-note">
-        <span>weights</span>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          <code class="mono">thermal: 0.50</code>
-          <code class="mono">exposure: 0.30</code>
-          <code class="mono">vulnerability: 0.20</code>
-        </div>
-      </div>
+  <!-- SECTION: NEAREST COOLING CENTRE -->
+  <section class="section section--dark" id="cooling">
+    <div class="container">
+      <h2 class="section-head">nearest cooling</h2>
+      <p class="section-lead">Find the closest cooling centre or heat casualty ward.</p>
+      <div id="public-cooling"></div>
     </div>
   </section>
 
@@ -181,9 +135,9 @@
           <p class="footer-tagline">heatwave warning system for delhi ncr</p>
         </div>
         <div class="footer-links">
-          <a href="/dashboard">dashboard</a>
-          <a href="/dashboard?view=citizen">citizen view</a>
-          <a href="/dashboard?view=admin">command centre</a>
+          <a href="/dashboard">command centre</a>
+          <a href="/dashboard?view=citizen">citizen dashboard</a>
+          <a href="/dashboard?view=admin">admin access</a>
         </div>
         <div class="footer-data">
           <p>sources: india meteorological department, delhi mcd records</p>
@@ -193,6 +147,9 @@
     </div>
   </footer>
 
-  <script src="/app.js"></script>
+  <!-- TOAST CONTAINER -->
+  <div id="toast"></div>
+
+  <script type="module" src="/landing.js"></script>
 </body>
 </html>

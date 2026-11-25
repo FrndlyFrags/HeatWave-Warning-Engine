@@ -773,6 +773,251 @@
   opacity: 0.7;
 }
 
+/* ============================================================
+   PUBLIC VIEW COMPONENTS
+   ============================================================ */
+
+/* Risk Card */
+.risk-card {
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-well);
+  padding: var(--space-xl);
+}
+
+.risk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg);
+}
+
+.risk-header h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--color-ink);
+}
+
+.risk-header .muted {
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--text-sm);
+}
+
+.risk-badge-circle {
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.08), transparent 70%);
+}
+
+.risk-badge-circle strong {
+  font-size: var(--text-3xl);
+  font-family: var(--font-outlier);
+  line-height: 1;
+}
+
+.risk-badge-circle span {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+}
+
+.risk-progress {
+  height: 8px;
+  background: var(--color-paper-3);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  margin-bottom: var(--space-lg);
+}
+
+.risk-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.6s var(--ease-out);
+}
+
+.risk-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-md);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--color-rule);
+}
+
+.risk-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  text-align: center;
+}
+
+.risk-metrics span {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+}
+
+.risk-metrics strong {
+  font-size: var(--text-lg);
+  font-family: var(--font-outlier);
+}
+
+.detect-location-btn {
+  width: 100%;
+  margin-top: var(--space-lg);
+}
+
+/* Weather Card */
+.weather-card .kpis {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.weather-meta {
+  margin-top: var(--space-md);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+}
+
+/* Safety Card */
+.safety-card {
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-well);
+  padding: var(--space-xl);
+}
+
+.safety-card h2 {
+  margin: 0 0 var(--space-lg);
+  font-size: var(--text-xl);
+}
+
+.safety-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.safety-action {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--color-paper-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-rule);
+}
+
+.action-num {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-outlier);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.safety-action p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  line-height: 1.5;
+}
+
+/* Cooling Card */
+.cooling-card {
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-well);
+  padding: var(--space-xl);
+}
+
+.cooling-card h2 {
+  margin: 0 0 var(--space-lg);
+  font-size: var(--text-xl);
+}
+
+.cooling-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.cooling-type {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+  margin-bottom: var(--space-2xs);
+}
+
+.cooling-distance {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.cooling-card .btn {
+  flex-shrink: 0;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: var(--space-xl);
+  bottom: var(--space-xl);
+  z-index: 9999;
+  pointer-events: none;
+}
+
+#toast.show {
+  pointer-events: auto;
+}
+
+.gps-status {
+  min-width: 280px;
+  max-width: 400px;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-paper-2);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.gps-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Alert badge variants */
+.alert-badge.alert--warning {
+  background: var(--heat-3);
+}
+
+.alert-badge.alert--critical {
+  background: var(--heat-5);
+}
+
 /* RESPONSIVE */
 @media (max-width: 900px) {
   .hero-grid,
@@ -798,6 +1043,20 @@
   .directive-right {
     text-align: left;
   }
+
+  .risk-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .risk-badge-circle {
+    width: 80px;
+    height: 80px;
+  }
+
+  .risk-badge-circle strong {
+    font-size: var(--text-2xl);
+  }
 }
 
 @media (max-width: 600px) {
@@ -817,5 +1076,52 @@
   .table-header > :nth-child(4),
   .table-row > :nth-child(4) {
     display: none;
+  }
+
+  .hero-grid {
+    gap: var(--space-xl);
+  }
+
+  .hero-text h1 {
+    font-size: var(--text-3xl);
+  }
+
+  .readout-temp .num {
+    font-size: var(--text-3xl);
+  }
+
+  .weather-card .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .risk-metrics {
+    grid-template-columns: 1fr;
+    gap: var(--space-sm);
+  }
+
+  .risk-metrics > div {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .cooling-info {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cooling-card .btn {
+    width: 100%;
+  }
+
+  #toast {
+    left: var(--space-md);
+    right: var(--space-md);
+    bottom: var(--space-md);
+  }
+
+  .gps-status {
+    min-width: 0;
+    width: 100%;
   }
 }

@@ -1,11 +1,20 @@
-
 console.log("🔥 THERMADElHI APP.JS LOADED 🔥");
+import {
+  coolingZones,
+  distanceInKm,
+  nearestCoolingZone,
+  nearestWard,
+  riskBadge,
+  wardDossier,
+  calculateHeatRisk
+} from './shared-ui.js';
+
 const state = {
   wards: [],
   selectedWardId: "DEL-MCD-064",
   hour: 14,
   currentView: "map",
-heatwaveSimulation: false,
+  heatwaveSimulation: false,
   leafletMap: null,
   userMarker: null,
 
@@ -13,7 +22,7 @@ heatwaveSimulation: false,
   weather: null,
   weatherLoading: false,
   weatherError: null,
-userLocation: null,
+  userLocation: null,
   gpsWatchId: null,
   gpsRetryTimer: null,
   lastRiskAlertWard: null,
@@ -21,7 +30,9 @@ userLocation: null,
   // Timers — tracked for cleanup
   _mapClockTimer: null,
   _weatherPollTimer: null,
+  _sidebarClockTimer: null,
 };
+
 // ===============================
 // 🔐 ADMIN AUTHORIZATION
 // Credentials moved to server; client stores auth token only
@@ -31,473 +42,20 @@ let adminAuthorized = false;
 let adminToken = null;
 let _adminLogoutBound = false; // ensures one-time binding regardless of view switches
 
-const coolingZones = [
-  {
-    name: "Wazirpur Community Cooling Hall",
-    type: "Cooling Centre",
-    lat: 28.705,
-    lng: 77.17,
-    wardId: "DEL-MCD-064"
-  },
-  {
-    name: "Chanakyapuri Civic Centre",
-    type: "Cooling Centre",
-    lat: 28.592,
-    lng: 77.19,
-    wardId: "DEL-NDMC-012"
-  },
-  {
-    name: "Govindpuri Relief Hall",
-    type: "Cooling Centre",
-    lat: 28.537,
-    lng: 77.258,
-    wardId: "DEL-MCD-130"
-  },
-  {
-    name: "ESIC Okhla Heat Casualty Ward",
-    type: "Hospital",
-    lat: 28.535,
-    lng: 77.274,
-    wardId: "DEL-MCD-142"
-  },
-  {
-    name: "Dwarka Community Cooling Centre",
-    type: "Cooling Centre",
-    lat: 28.572,
-    lng: 77.052,
-    wardId: "DEL-MCD-104"
-  }
-];
-
 const app = document.querySelector("#app");
-const wardSelect = document.querySelector("#wardSelect");
-const hourSlider = document.querySelector("#hour");
-const timeLabel = document.querySelector("#timeLabel");
+
+function getWardSelect() {
+  return document.querySelector("#wardSelect");
+}
+function getHourSlider() {
+  return document.querySelector("#hour");
+}
+function getTimeLabel() {
+  return document.querySelector("#timeLabel");
+}
 
 function selectedWard() {
   return state.wards.find((ward) => ward.id === state.selectedWardId);
-}
-
-function riskBadge(assessment) {
-  return `
-    <span class="tier" style="color:${assessment.tier.color}">
-      TIER ${assessment.tier.level} · ${assessment.tier.label}
-    </span>
-  `;
-}
-
-function distanceInKm(lat1, lng1, lat2, lng2) {
-  const earthRadius = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-
-  return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function nearestCoolingZone(lat, lng) {
-  return [...coolingZones]
-    .map((zone) => ({
-      ...zone,
-      distance: distanceInKm(lat, lng, zone.lat, zone.lng)
-    }))
-    .sort((a, b) => a.distance - b.distance)[0];
-}
-
-function nearestWard(lat, lng) {
-  return [...state.wards]
-    .map((ward) => ({
-      ...ward,
-      distance: distanceInKm(lat, lng, ward.lat, ward.lng)
-    }))
-    .sort((a, b) => a.distance - b.distance)[0];
-}
-
-function wardDossier(ward) {
-  if (!ward || !ward.assessment) {
-    return `
-      <div class="panel">
-        <div class="muted">Select a ward to view its dossier.</div>
-      </div>
-    `;
-  }
-
-  const a = ward.assessment;
-  const m = a.metrics || {};
-  const scores = a.scores || {};
-  const tier = a.tier || {};
-
-  const recommendations = [];
-
-const thermalScore = Number(scores.thermal ?? 0);
-const exposureScore = Number(scores.exposure ?? 0);
-const vulnerabilityScore = Number(scores.vulnerability ?? 0);
-
-const outdoorWorkers = Number(ward.outdoor_worker_pct ?? 0);
-const elderly = Number(ward.elderly_pct ?? 0);
-const canopy = Number(ward.canopy_pct ?? 100);
-const tinRoof = Number(ward.tin_roof_pct ?? 0);
-const density = Number(ward.density_km2 ?? 0);
-
-// 1. Overall emergency response
-if (tier.level >= 4) {
-  recommendations.push({
-    priority: "CRITICAL",
-    title: "Activate ward-level heat emergency response",
-    action: "Increase field monitoring and coordinate MCD departments for immediate intervention."
-  });
-
-  recommendations.push({
-    priority: "CRITICAL",
-    title: "Activate cooling infrastructure",
-    action: "Open or expand cooling centres and ensure adequate drinking-water availability."
-  });
-
-  recommendations.push({
-    priority: "HIGH",
-    title: "Prepare nearby health facilities",
-    action: "Coordinate with hospitals and emergency services for heat-related casualty preparedness."
-  });
-} else if (tier.level === 3) {
-  recommendations.push({
-    priority: "HIGH",
-    title: "Activate heat preparedness measures",
-    action: "Increase ward-level monitoring and prepare cooling and water resources."
-  });
-} else if (tier.level === 2) {
-  recommendations.push({
-    priority: "MEDIUM",
-    title: "Maintain preventive preparedness",
-    action: "Keep cooling, water and field-response resources ready."
-  });
-}
-
-// 2. Outdoor-worker intervention
-if (outdoorWorkers >= 50 || exposureScore >= 60) {
-  recommendations.push({
-    priority: "HIGH",
-    title: "Protect outdoor workers",
-    action: "Reschedule or restrict high-exposure outdoor municipal work during peak thermal-stress hours and ensure water/rest access."
-  });
-}
-
-// 3. Elderly population intervention
-if (elderly >= 12 || vulnerabilityScore >= 60) {
-  recommendations.push({
-    priority: "HIGH",
-    title: "Prioritize vulnerable residents",
-    action: "Coordinate targeted outreach and welfare checks for elderly and other heat-sensitive populations."
-  });
-}
-
-// 4. Low canopy intervention
-if (canopy < 10) {
-  recommendations.push({
-    priority: "MEDIUM",
-    title: "Prioritize shade and cooling interventions",
-    action: "Identify high-exposure public areas for temporary shade, cooling points and longer-term urban greening."
-  });
-}
-
-// 5. Tin-roof intervention
-if (tinRoof >= 40) {
-  recommendations.push({
-    priority: "HIGH",
-    title: "Target heat-exposed settlements",
-    action: "Prioritize water, cooling and public-health outreach in areas with high heat-retaining roof exposure."
-  });
-}
-
-// 6. High-density intervention
-if (density >= 30000) {
-  recommendations.push({
-    priority: "HIGH",
-    title: "Prioritize high-density zones",
-    action: "Increase drinking-water points, cooling capacity and field monitoring where population exposure is concentrated."
-  });
-}
-
-// 7. Strong thermal stress
-if (thermalScore >= 60) {
-  recommendations.push({
-    priority: "HIGH",
-    title: "Increase thermal-stress monitoring",
-    action: "Increase frequency of field observations and monitor conditions during the highest-risk hours."
-  });
-}
-
-// Fallback
-if (recommendations.length === 0) {
-  recommendations.push({
-    priority: "LOW",
-    title: "Continue routine monitoring",
-    action: "Maintain normal ward-level heat surveillance and keep response resources available."
-  });
-}
-
-  if (tier.level >= 4) {
-    recommendations.push(
-      "Activate ward-level heat emergency response and increase field monitoring."
-    );
-    recommendations.push(
-      "Open or expand cooling centres and ensure adequate water availability."
-    );
-    recommendations.push(
-      "Coordinate with nearby hospitals for heat-casualty preparedness."
-    );
-    recommendations.push(
-      "Reschedule or restrict high-exposure outdoor municipal work during peak heat."
-    );
-  } else if (tier.level === 3) {
-    recommendations.push(
-      "Activate ward-level heat preparedness measures."
-    );
-    recommendations.push(
-      "Increase drinking-water availability and cooling-centre readiness."
-    );
-    recommendations.push(
-      "Issue heat-risk advisories for outdoor workers and vulnerable populations."
-    );
-  } else if (tier.level === 2) {
-    recommendations.push(
-      "Maintain enhanced monitoring of thermal conditions."
-    );
-    recommendations.push(
-      "Ensure cooling and drinking-water resources remain ready."
-    );
-    recommendations.push(
-      "Prepare preventive measures for vulnerable and high-exposure populations."
-    );
-  } else {
-    recommendations.push(
-      "Continue routine monitoring of ward-level heat conditions."
-    );
-    recommendations.push(
-      "Maintain readiness of water and cooling resources."
-    );
-  }
-
-  const riskDrivers = [];
-
-  if ((scores.thermal ?? 0) >= 60) {
-    riskDrivers.push("High thermal stress");
-  }
-
-  if ((scores.exposure ?? 0) >= 60) {
-    riskDrivers.push("High population/exposure pressure");
-  }
-
-  if ((scores.vulnerability ?? 0) >= 60) {
-    riskDrivers.push("High vulnerability");
-  }
-
-  if ((ward.outdoor_worker_pct ?? 0) >= 50) {
-    riskDrivers.push(
-      `${ward.outdoor_worker_pct}% outdoor-worker exposure`
-    );
-  }
-
-  if ((ward.canopy_pct ?? 100) < 10) {
-    riskDrivers.push("Low vegetation/canopy cover");
-  }
-
-  if (riskDrivers.length === 0) {
-    riskDrivers.push("No dominant risk driver above the intervention threshold.");
-  }
-
-  return `
-    <div class="panel ward-dossier">
-
-      <div class="section-heading">
-        <div>
-          <div class="eyebrow">WARD INTELLIGENCE</div>
-          <h2>${ward.name}</h2>
-          <div class="muted">${ward.id}</div>
-        </div>
-
-        <div>
-          ${riskBadge(a)}
-        </div>
-      </div>
-
-      <div class="metric-grid">
-
-        <div class="metric-card">
-          <span>HTSI</span>
-          <strong>${Number(m.htsi ?? a.htsi ?? 0).toFixed(1)}</strong>
-        </div>
-
-        <div class="metric-card">
-          <span>WBGT</span>
-          <strong>${Number(m.wbgt ?? 0).toFixed(1)}°C</strong>
-        </div>
-
-        <div class="metric-card">
-          <span>HEAT INDEX</span>
-          <strong>${Number(m.heatIndex ?? 0).toFixed(1)}°C</strong>
-        </div>
-
-        <div class="metric-card">
-          <span>UTCI</span>
-          <strong>${Number(m.utci ?? 0).toFixed(1)}°C</strong>
-        </div>
-
-      </div>
-
-      <div class="dossier-section">
-
-        <div class="eyebrow">ENVIRONMENTAL CONDITIONS</div>
-
-        <div class="data-row">
-          <span>Temperature</span>
-          <strong>${Number(m.temp ?? ward.base_temp ?? 0).toFixed(1)}°C</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Humidity</span>
-          <strong>${Number(m.humidity ?? ward.humidity ?? 0).toFixed(0)}%</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Wind Speed</span>
-          <strong>${Number(ward.wind_ms ?? 0).toFixed(1)} m/s</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Solar Radiation</span>
-          <strong>${Number(ward.solar_wm2 ?? 0).toFixed(0)} W/m²</strong>
-        </div>
-
-      </div>
-
-      <div class="dossier-section">
-
-        <div class="eyebrow">WARD VULNERABILITY & EXPOSURE</div>
-
-        <div class="data-row">
-          <span>Population</span>
-          <strong>${Number(ward.population ?? 0).toLocaleString()}</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Population Density</span>
-          <strong>${Number(ward.density_km2 ?? 0).toLocaleString()}/km²</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Elderly Population</span>
-          <strong>${Number(ward.elderly_pct ?? 0).toFixed(1)}%</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Outdoor Workers</span>
-          <strong>${Number(ward.outdoor_worker_pct ?? 0).toFixed(1)}%</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Canopy Cover</span>
-          <strong>${Number(ward.canopy_pct ?? 0).toFixed(1)}%</strong>
-        </div>
-
-        <div class="data-row">
-          <span>Tin-roof Exposure</span>
-          <strong>${Number(ward.tin_roof_pct ?? 0).toFixed(1)}%</strong>
-        </div>
-
-      </div>
-
-      <div class="dossier-section">
-
-        <div class="eyebrow">WHY THIS WARD IS AT RISK?</div>
-
-        <div class="risk-driver-list">
-          ${riskDrivers.map(driver => `
-            <div class="risk-driver">
-              <span>●</span>
-              <span>${driver}</span>
-            </div>
-          `).join("")}
-        </div>
-
-      </div>
-
-      <div class="dossier-section">
-
-        <div class="eyebrow">RISK COMPONENTS</div>
-
-        <div class="score-row">
-          <span>Thermal Stress</span>
-          <strong>${Number(scores.thermal ?? 0).toFixed(1)}</strong>
-        </div>
-
-        <div class="score-row">
-          <span>Exposure</span>
-          <strong>${Number(scores.exposure ?? 0).toFixed(1)}</strong>
-        </div>
-
-        <div class="score-row">
-          <span>Vulnerability</span>
-          <strong>${Number(scores.vulnerability ?? 0).toFixed(1)}</strong>
-        </div>
-
-      </div>
-
-      <div class="dossier-section government-actions">
-
-        <div class="eyebrow">MCD / GOVERNMENT ACTION RECOMMENDATIONS</div>
-
-        <div class="action-list">
-
-          ${recommendations.map((item, index) => `
-  <div class="action-item">
-
-    <div class="action-number">
-      ${index + 1}
-    </div>
-
-    <div class="action-content">
-
-      <div class="action-priority">
-        ${item.priority}
-      </div>
-
-      <strong>
-        ${item.title}
-      </strong>
-
-      <div class="muted">
-        ${item.action}
-      </div>
-
-    </div>
-
-  </div>
-`).join("")}
-
-        </div>
-
-      </div>
-
-      <div class="dossier-actions">
-
-        <button class="primary-btn" id="broadcastWardAlert">
-          BROADCAST WARD ALERT
-        </button>
-
-        <button class="secondary-btn" id="downloadWardDossier">
-          DOWNLOAD DOSSIER
-        </button>
-
-      </div>
-
-    </div>
-  `;
 }
 
 function updateMapLiveClock() {
@@ -529,142 +87,80 @@ function updateMapLiveClock() {
 
   timeElement.textContent = timeFormatter.format(now);
 }
+
 function mapView() {
   return `
-    <div class="map-page">
-
-      <!-- =========================
-           MAP
-           ========================= -->
-
-      <section class="panel map-panel">
-          <div>
-            <div class="eyebrow">
-              LIVE OPENSTREETMAP · DELHI NCR
-            </div>
-
-            <h2>
-              Heat Risk Intelligence Map
-            </h2>
-
-            <div class="map-subtitle">
-              Ward-level thermal stress, population exposure and cooling infrastructure
-            </div>
-          </div>
-
-         <div class="map-switch">
-  <button
-    id="map2dBtn"
-    class="map-switch-btn active"
-    type="button"
-  >
-    2D MAP
-  </button>
-
-  <button
-    id="toggle3d"
-    class="map-switch-btn"
-    type="button"
-  >
-    3D MAP
-  </button>
-</div>
-
+    <div class="panel map-panel panel-full">
+      <div class="panel-header">
+        <div class="panel-title-row">
+          <span class="panel-eyebrow">LIVE OPENSTREETMAP · DELHI NCR</span>
+          <h2 class="panel-title">Heat Risk Intelligence Map</h2>
+          <p class="panel-subtitle">Ward-level thermal stress, population exposure and cooling infrastructure</p>
         </div>
-
-
+        <div class="map-switch">
+          <button id="map2dBtn" class="map-switch-btn active" type="button">2D MAP</button>
+          <button id="toggle3d" class="map-switch-btn" type="button">3D MAP</button>
+        </div>
+      </div>
+      <div class="panel-body" style="padding:0;">
         <div class="real-map-wrapper">
-        <div class="map-live-clock">
-  <div class="map-clock-status">
-    <span class="map-clock-dot"></span>
-    LIVE TIME
-  </div>
-
-  <div id="mapLiveDate">-- --- ----</div>
-
-  <div id="mapLiveTime">--:--:--</div>
-
-  <div class="map-clock-zone">
-    DELHI · IST (UTC+5:30)
-  </div>
-</div>
-          <div
-            id="realMap"
-            class="map"
-          ></div>
-
-          <div class="map-status">
-            <span class="map-live-dot"></span>
-            LIVE WARD RISK
+          <div class="map-live-clock">
+            <div class="map-clock-status">
+              <span class="map-clock-dot"></span> LIVE TIME
+            </div>
+            <div id="mapLiveDate">-- --- ----</div>
+            <div id="mapLiveTime">--:--:--</div>
+            <div class="map-clock-zone">DELHI · IST (UTC+5:30)</div>
           </div>
-
+          <div id="realMap" class="map-container"></div>
+          <div class="map-status-badge">
+            <span class="map-status-dot"></span> LIVE WARD RISK
+          </div>
           <div class="map-legend">
-
-            <div class="legend-heading">
-              HEAT RISK
-            </div>
-
-            <div class="legend-row">
-              <span class="legend-dot normal"></span>
-              Normal
-            </div>
-
-            <div class="legend-row">
-              <span class="legend-dot moderate"></span>
-              Moderate
-            </div>
-
-            <div class="legend-row">
-              <span class="legend-dot high"></span>
-              High
-            </div>
-
-            <div class="legend-row">
-              <span class="legend-dot extreme"></span>
-              Extreme
-            </div>
-
+            <div class="map-legend-title">HEAT RISK</div>
+            <div class="map-legend-item"><span class="map-legend-dot normal"></span> Normal</div>
+            <div class="map-legend-item"><span class="map-legend-dot moderate"></span> Moderate</div>
+            <div class="map-legend-item"><span class="map-legend-dot high"></span> High</div>
+            <div class="map-legend-item"><span class="map-legend-dot extreme"></span> Extreme</div>
+            <div class="map-legend-item"><span class="map-legend-dot cooling"></span> Cooling Centre</div>
           </div>
-
         </div>
-
-        <div class="map-caption">
-          © OpenStreetMap contributors · Ward circles show calculated heat risk ·
-          ❄ markers indicate cooling centres and hospitals
+        <div class="map-caption" style="padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--border-color);">
+          © OpenStreetMap contributors · Ward circles show calculated heat risk · ❄ markers indicate cooling centres and hospitals
         </div>
+      </div>
+    </div>
 
-      </section>
-
-
-      <!-- =========================
-           WARD INFORMATION BELOW MAP
-           ========================= -->
-
-      <section class="ward-information-section">
-
-        ${wardDossier(selectedWard())}
-
-      </section>
-
+    <div class="ward-dossier panel-full">
+      ${wardDossier(selectedWard())}
     </div>
   `;
 }
+
 function liveWeatherPanel() {
   if (state.weatherLoading) {
     return `
-      <section class="panel">
-        <p class="eyebrow">LIVE WEATHER · DELHI</p>
-        <h2>Loading live weather...</h2>
+      <section class="panel panel-3">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <span class="panel-eyebrow">LIVE WEATHER · DELHI</span>
+            <h3 class="panel-title">Loading live weather...</h3>
+          </div>
+        </div>
       </section>
     `;
   }
 
   if (state.weatherError || !state.weather) {
     return `
-      <section class="panel">
-        <p class="eyebrow">LIVE WEATHER · DELHI</p>
-        <h2>Weather unavailable</h2>
-        <p>Unable to retrieve live weather data.</p>
+      <section class="panel panel-3">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <span class="panel-eyebrow">LIVE WEATHER · DELHI</span>
+            <h3 class="panel-title">Weather unavailable</h3>
+            <p class="panel-subtitle">Unable to retrieve live weather data.</p>
+          </div>
+        </div>
       </section>
     `;
   }
@@ -672,41 +168,40 @@ function liveWeatherPanel() {
   const weather = state.weather.current;
 
   return `
-    <section class="panel live-weather">
-      <p class="eyebrow">LIVE WEATHER · DELHI</p>
-      <h2>Current environmental conditions</h2>
-
-      <div class="kpis">
-
-        <div class="kpi">
-          <label>TEMPERATURE</label>
-          <b>${weather.temperature ?? "--"}°</b>C
+    <section class="panel panel-3 live-weather">
+      <div class="panel-header">
+        <div class="panel-title-row">
+          <span class="panel-eyebrow">LIVE WEATHER · DELHI</span>
+          <h3 class="panel-title">Current environmental conditions</h3>
         </div>
-
-        <div class="kpi">
-          <label>HUMIDITY</label>
-          <b>${weather.humidity ?? "--"}%</b>
-        </div>
-
-        <div class="kpi">
-          <label>WIND SPEED</label>
-          <b>${weather.windSpeed ?? "--"}</b> km/h
-        </div>
-
-        <div class="kpi">
-          <label>SOLAR RADIATION</label>
-          <b>${weather.solarRadiation ?? "--"}</b> W/m²
-        </div>
-
       </div>
-
-      <p class="weather-meta">
-        Source: ${state.weather.source}
-        · Updated: ${weather.timestamp || "Unknown"} IST
-      </p>
+      <div class="panel-body">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">TEMPERATURE</div>
+            <div class="kpi-value">${weather.temperature ?? "--"}°<span class="kpi-unit">C</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">HUMIDITY</div>
+            <div class="kpi-value">${weather.humidity ?? "--"}<span class="kpi-unit">%</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">WIND SPEED</div>
+            <div class="kpi-value">${weather.windSpeed ?? "--"}<span class="kpi-unit">km/h</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">SOLAR RADIATION</div>
+            <div class="kpi-value">${weather.solarRadiation ?? "--"}<span class="kpi-unit">W/m²</span></div>
+          </div>
+        </div>
+        <p class="weather-meta" style="margin-top: var(--space-md); font-size: var(--text-sm); color: var(--text-muted); font-family: var(--font-outlier);">
+          Source: ${state.weather.source} · Updated: ${weather.timestamp || "Unknown"} IST
+        </p>
+      </div>
     </section>
   `;
 }
+
 function activeHeatAlerts() {
   const alerts = [...state.wards]
     .filter((ward) => {
@@ -724,20 +219,17 @@ function activeHeatAlerts() {
 
   if (alerts.length === 0) {
     return `
-      <section class="panel alert-panel">
-        <div class="alert-panel-header">
-          <div>
-            <div class="eyebrow">HEATWAVE MONITORING</div>
-            <h2>Active Heat Alerts</h2>
+      <section class="panel alert-panel panel-full">
+        <div class="alert-header">
+          <div class="alert-title-row">
+            <div class="panel-eyebrow">HEATWAVE MONITORING</div>
+            <h2 class="panel-title">Active Heat Alerts</h2>
+            <p class="panel-subtitle">Wards requiring government preparedness or intervention</p>
           </div>
-
-          <div class="alert-count normal">
-            0 ACTIVE
-          </div>
+          <div class="alert-count normal">0 ACTIVE</div>
         </div>
-
         <div class="no-alerts">
-          <span>✓</span>
+          <span class="no-alerts-icon">✓</span>
           No high or extreme-risk wards currently require escalation.
         </div>
       </section>
@@ -745,105 +237,49 @@ function activeHeatAlerts() {
   }
 
   return `
-    <section class="panel alert-panel">
-
-      <div class="alert-panel-header">
-
-        <div>
-          <div class="eyebrow">EARLY WARNING SYSTEM</div>
-          <h2>Active Heat Alerts</h2>
-          <p class="muted">
-            Wards requiring government preparedness or intervention
-          </p>
+    <section class="panel alert-panel panel-full">
+      <div class="alert-header">
+        <div class="alert-title-row">
+          <div class="panel-eyebrow">EARLY WARNING SYSTEM</div>
+          <h2 class="panel-title">Active Heat Alerts</h2>
+          <p class="panel-subtitle">Wards requiring government preparedness or intervention</p>
         </div>
-
-        <div class="alert-count">
-          ${alerts.length} ACTIVE
-        </div>
-
+        <div class="alert-count active">${alerts.length} ACTIVE</div>
       </div>
-
-
       <div class="alert-list">
-
         ${alerts.map((ward) => {
-
           const a = ward.assessment;
           const level = Number(a.tier.level || 0);
 
-          const severity =
-            level >= 4
-              ? "critical"
-              : "warning";
-
-          const action =
-            level >= 4
-              ? "Immediate government intervention required"
-              : "Activate heat preparedness measures";
+          const severity = level >= 4 ? "critical" : "warning";
+          const action = level >= 4
+            ? "Immediate government intervention required"
+            : "Activate heat preparedness measures";
 
           return `
-            <div
-              class="heat-alert ${severity}"
-              data-alert-ward="${ward.id}"
-            >
-
+            <div class="heat-alert ${severity}" data-alert-ward="${ward.id}">
               <div class="alert-severity">
                 <span class="alert-dot"></span>
-
-                <strong>
-                  ${level >= 4 ? "CRITICAL" : "WARNING"}
-                </strong>
+                <strong>${level >= 4 ? "CRITICAL" : "WARNING"}</strong>
               </div>
-
-
               <div class="alert-main">
-
-                <div class="alert-ward-name">
-                  ${ward.name}
-                </div>
-
+                <div class="alert-ward">${ward.name}</div>
                 <div class="alert-metrics">
-
-                  <span>
-                    HTSI
-                    <b>${a.htsi}</b>
-                  </span>
-
-                  <span>
-                    WBGT
-                    <b>${a.metrics.wbgt}°C</b>
-                  </span>
-
-                  <span>
-                    RISK
-                    <b>${a.tier.label}</b>
-                  </span>
-
+                  <span>HTSI <strong>${a.htsi}</strong></span>
+                  <span>WBGT <strong>${a.metrics.wbgt}°C</strong></span>
+                  <span>RISK <strong>${a.tier.label}</strong></span>
                 </div>
-
-                <div class="alert-action">
-                  ${action}
-                </div>
-
+                <div class="alert-action">${action}</div>
               </div>
-
-
-              <button
-                class="alert-view-btn"
-                data-alert-view="${ward.id}"
-              >
-                VIEW WARD →
-              </button>
-
+              <button class="alert-view-btn btn btn--ghost btn--sm" data-alert-view="${ward.id}">VIEW WARD →</button>
             </div>
           `;
         }).join("")}
-
       </div>
-
     </section>
   `;
 }
+
 function dashboardView() {
   const sorted = [...state.wards].sort(
     (a, b) => b.assessment.htsi - a.assessment.htsi
@@ -858,122 +294,54 @@ function dashboardView() {
     ${liveWeatherPanel()}
     ${activeHeatAlerts()}
 
-    <section class="panel">
-      <p class="eyebrow">EXECUTIVE DASHBOARD</p>
-      <h2>Delhi NCR heat command</h2>
-
-      <div class="kpis">
-        <div class="kpi"><label>AVERAGE TEMP</label><b>${averageTemp.toFixed(1)}°</b>C</div>
-        <div class="kpi"><label>MAX WBGT</label><b>${Math.max(...state.wards.map((w) => w.assessment.metrics.wbgt))}°</b>C</div>
-        <div class="kpi"><label>WARDS</label><b>${state.wards.length}</b></div>
-        <div class="kpi"><label>COOLING ZONES</label><b>${coolingZones.length}</b></div>
+    <section class="panel panel-full">
+      <div class="panel-header">
+        <div class="panel-title-row">
+          <span class="panel-eyebrow">EXECUTIVE DASHBOARD</span>
+          <h2 class="panel-title">Delhi NCR heat command</h2>
+        </div>
       </div>
+      <div class="panel-body">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">AVERAGE TEMP</div>
+            <div class="kpi-value">${averageTemp.toFixed(1)}°<span class="kpi-unit">C</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">MAX WBGT</div>
+            <div class="kpi-value">${Math.max(...state.wards.map((w) => w.assessment.metrics.wbgt))}°<span class="kpi-unit">C</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">WARDS</div>
+            <div class="kpi-value">${state.wards.length}<span class="kpi-unit"></span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">COOLING ZONES</div>
+            <div class="kpi-value">${coolingZones.length}<span class="kpi-unit"></span></div>
+          </div>
+        </div>
 
-      <h3 style="margin-top:20px">Risk ranking</h3>
-      <table class="grid-table">
-        <thead>
-          <tr><th>Ward</th><th>WBGT</th><th>HTSI</th><th>Risk</th></tr>
-        </thead>
-        <tbody>
-          ${sorted.map((ward) => `
-            <tr data-ward-row="${ward.id}" style="cursor:pointer">
-              <td>${ward.name}</td>
-              <td>${ward.assessment.metrics.wbgt}°C</td>
-              <td class="metric">${ward.assessment.htsi}</td>
-              <td>${riskBadge(ward.assessment)}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
+        <h3 class="panel-title" style="margin-top: var(--space-xl); font-size: var(--text-lg);">Risk ranking</h3>
+        <table class="data-table">
+          <thead>
+            <tr><th>Ward</th><th>WBGT</th><th>HTSI</th><th>Risk</th></tr>
+          </thead>
+          <tbody>
+            ${sorted.map((ward) => `
+              <tr data-ward-row="${ward.id}" style="cursor:pointer">
+                <td class="cell-name">${ward.name}</td>
+                <td>${ward.assessment.metrics.wbgt}°C</td>
+                <td class="cell-value">${ward.assessment.htsi}</td>
+                <td>${riskBadge(ward.assessment)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
     </section>
   `;
 }
-function calculateHeatRisk({
-  temperature = 0,
-  humidity = 0,
-  windSpeed = 0,
-  solarRadiation = 0
-} = {}) {
 
-  temperature = Number(temperature) || 0;
-  humidity = Number(humidity) || 0;
-  windSpeed = Number(windSpeed) || 0;
-  solarRadiation = Number(solarRadiation) || 0;
-
-  /*
-   * THERMAENGINE PROTOTYPE RISK MODEL
-   *
-   * Environmental conditions are normalized into
-   * a 0–100 Human Thermal Stress Index.
-   */
-
-  // Temperature contribution
-  const temperatureScore =
-    Math.min(100, Math.max(0, (temperature - 25) * 5));
-
-  // Humidity contribution
-  const humidityScore =
-    Math.min(100, Math.max(0, humidity));
-
-  // Wind reduces perceived heat stress
-  const windRelief =
-    Math.min(20, windSpeed * 2);
-
-  // Solar radiation contribution
-  const solarScore =
-    Math.min(100, solarRadiation / 10);
-
-  /*
-   * Composite HTSI
-   *
-   * Temperature = 40%
-   * Humidity    = 30%
-   * Solar       = 20%
-   * Wind relief = 10%
-   */
-
-  let htsi =
-    (temperatureScore * 0.40) +
-    (humidityScore * 0.30) +
-    (solarScore * 0.20) -
-    (windRelief * 0.10);
-
-  htsi = Math.round(
-    Math.min(100, Math.max(0, htsi))
-  );
-
-
-  let label;
-  let color;
-
-  if (htsi >= 85) {
-    label = "Extreme";
-    color = "#ff1744";
-  } else if (htsi >= 65) {
-    label = "High";
-    color = "#ff6d00";
-  } else if (htsi >= 40) {
-    label = "Moderate";
-    color = "#ffc107";
-  } else {
-    label = "Normal";
-    color = "#22c55e";
-  }
-
-
-  return {
-    htsi,
-    label,
-    color,
-
-    components: {
-      temperature: Math.round(temperatureScore),
-      humidity: Math.round(humidityScore),
-      solar: Math.round(solarScore),
-      windRelief: Math.round(windRelief)
-    }
-  };
-}
 function logicView() {
   const ward =
     state.wards.find((w) => w.id === state.selectedWardId) ||
@@ -981,8 +349,8 @@ function logicView() {
 
   if (!ward) {
     return `
-      <section class="logic-page">
-        <div class="logic-empty">
+      <section class="logic-page panel-full">
+        <div class="logic-empty" style="padding: var(--space-3xl); text-align: center; color: var(--text-muted);">
           <h2>RISK LOGIC</h2>
           <p>Ward data is loading...</p>
         </div>
@@ -994,21 +362,19 @@ function logicView() {
   const metrics = assessment.metrics || {};
   const tier = assessment.tier || {};
 
- const calculatedRisk = calculateHeatRisk({
-  temperature: metrics.temp,
-  humidity: metrics.humidity,
-  windSpeed: metrics.wind ?? metrics.windSpeed ?? metrics.wind_speed ?? 0,
-  solarRadiation: metrics.solar
-});
+  const calculatedRisk = calculateHeatRisk({
+    temperature: metrics.temp,
+    humidity: metrics.humidity,
+    windSpeed: metrics.wind ?? metrics.windSpeed ?? metrics.wind_speed ?? 0,
+    solarRadiation: metrics.solar
+  });
 
-const htsi = calculatedRisk.htsi;
+  const htsi = calculatedRisk.htsi;
+  const wbgt = Number(metrics.wbgt ?? 0);
 
-const wbgt = Number(metrics.wbgt ?? 0);
+  let riskLabel = calculatedRisk.label || tier.label || "Normal";
+  let riskColor = calculatedRisk.color || tier.color || "#22c55e";
 
-let riskLabel = calculatedRisk.label || tier.label || "Normal";
-let riskColor = calculatedRisk.color || tier.color || "#22c55e";
-
-  // Keep displayed risk classification consistent
   if (htsi >= 85) {
     riskLabel = "Extreme";
     riskColor = "#ff1744";
@@ -1024,254 +390,176 @@ let riskColor = calculatedRisk.color || tier.color || "#22c55e";
   }
 
   return `
-    <section class="logic-page">
-
+    <section class="logic-page panel-full">
       <div class="logic-header">
         <div>
           <div class="logic-kicker">THERMAENGINE · DECISION ENGINE</div>
           <h1>Risk Logic</h1>
-          <p>
-            How THERMAENGINE converts environmental conditions and human exposure
-            into ward-level heat risk.
-          </p>
+          <p>How THERMAENGINE converts environmental conditions and human exposure into ward-level heat risk.</p>
         </div>
-
         <div class="logic-live">
-          <span></span>
-          LIVE RISK ENGINE
+          <span class="logic-live-dot"></span> LIVE RISK ENGINE
         </div>
       </div>
 
-
-      <!-- CURRENT WARD -->
-      <div class="logic-current-card">
-
-        <div>
+      <div class="logic-current">
+        <div class="logic-current-info">
           <span class="logic-label">CURRENT WARD</span>
-          <h2>${ward.name}</h2>
-          <p>${ward.id}</p>
+          <h2 class="logic-current-name">${ward.name}</h2>
+          <p class="logic-current-id">${ward.id}</p>
         </div>
-
         <div class="logic-risk-value">
-          <span>HTSI</span>
-          <strong>${htsi}</strong>
-          <small>/ 100</small>
+          <span class="logic-risk-label">HTSI</span>
+          <span class="logic-risk-score">${htsi}</span>
+          <span class="logic-risk-max">/ 100</span>
         </div>
-
-        <div
-          class="logic-risk-badge"
-          style="border-color:${riskColor}; color:${riskColor};"
-        >
-          ${riskLabel.toUpperCase()}
-        </div>
-
+        <div class="logic-risk-badge" style="border-color:${riskColor}; color:${riskColor};">${riskLabel.toUpperCase()}</div>
       </div>
 
-
-      <!-- INPUTS -->
-      <div class="logic-section-title">
-        <span>01</span>
-        ENVIRONMENTAL INPUTS
+      <div class="logic-section">
+        <div class="logic-section-title"><span class="logic-section-number">01</span> ENVIRONMENTAL INPUTS</div>
+        <div class="logic-grid">
+          <div class="logic-metric">
+            <span class="logic-metric-label">🌡 TEMPERATURE</span>
+            <span class="logic-metric-value">${metrics.temp ?? "--"}°C</span>
+            <small class="logic-metric-note">Ambient air temperature</small>
+          </div>
+          <div class="logic-metric">
+            <span class="logic-metric-label">💧 HUMIDITY</span>
+            <span class="logic-metric-value">${metrics.humidity ?? "--"}%</span>
+            <small class="logic-metric-note">Relative humidity</small>
+          </div>
+          <div class="logic-metric">
+            <span class="logic-metric-label">💨 WIND SPEED</span>
+            <span class="logic-metric-value">${metrics.wind ?? metrics.windSpeed ?? metrics.wind_speed ?? "--"}</span>
+            <small class="logic-metric-note">Wind movement</small>
+          </div>
+          <div class="logic-metric">
+            <span class="logic-metric-label">☀ SOLAR RADIATION</span>
+            <span class="logic-metric-value">${metrics.solar ?? "--"} W/m²</span>
+            <small class="logic-metric-note">Solar heat exposure</small>
+          </div>
+        </div>
       </div>
 
-      <div class="logic-grid">
-
-        <div class="logic-metric-card">
-          <span>🌡 TEMPERATURE</span>
-          <strong>${metrics.temp ?? "--"}°C</strong>
-          <small>Ambient air temperature</small>
-        </div>
-
-        <div class="logic-metric-card">
-          <span>💧 HUMIDITY</span>
-          <strong>${metrics.humidity ?? "--"}%</strong>
-          <small>Relative humidity</small>
-        </div>
-
-        <div class="logic-metric-card">
-          <span>💨 WIND SPEED</span>
-          <strong>${metrics.wind ?? metrics.windSpeed ?? metrics.wind_speed ?? "--"}</strong>
-          <small>Wind movement</small>
-        </div>
-
-        <div class="logic-metric-card">
-          <span>☀ SOLAR RADIATION</span>
-          <strong>${metrics.solar ?? "--"} W/m²</strong>
-          <small>Solar heat exposure</small>
-        </div>
-
-      </div>
-
-
-      <!-- DERIVED METRICS -->
-      <div class="logic-section-title">
-        <span>02</span>
-        THERMAL STRESS METRICS
-      </div>
-
-      <div class="logic-grid logic-two">
-
-        <div class="logic-feature-card">
-
-          <div class="logic-feature-top">
-            <div>
-              <span class="logic-label">HTSI</span>
-              <h3>Human Thermal Stress Index</h3>
+      <div class="logic-section">
+        <div class="logic-section-title"><span class="logic-section-number">02</span> THERMAL STRESS METRICS</div>
+        <div class="logic-grid logic-two-col">
+          <div class="logic-feature">
+            <div class="logic-feature-header">
+              <div class="logic-feature-title-row">
+                <span class="logic-feature-label">HTSI</span>
+                <h3 class="logic-feature-title">Human Thermal Stress Index</h3>
+              </div>
+              <span class="logic-feature-value">${htsi}/100</span>
             </div>
-
-            <strong>${htsi}/100</strong>
+            <p class="logic-feature-desc">Composite indicator representing the level of thermal stress experienced by people under the current environmental conditions.</p>
+            <div class="logic-progress"><div class="logic-progress-fill" style="width:${Math.min(htsi, 100)}%;"></div></div>
           </div>
-
-          <div class="logic-progress">
-            <div
-              style="width:${Math.min(htsi, 100)}%;"
-            ></div>
-          </div>
-
-          <p>
-            Composite indicator representing the level of thermal stress
-            experienced by people under the current environmental conditions.
-          </p>
-
-        </div>
-
-
-        <div class="logic-feature-card">
-
-          <div class="logic-feature-top">
-            <div>
-              <span class="logic-label">WBGT</span>
-              <h3>Wet Bulb Globe Temperature</h3>
+          <div class="logic-feature">
+            <div class="logic-feature-header">
+              <div class="logic-feature-title-row">
+                <span class="logic-feature-label">WBGT</span>
+                <h3 class="logic-feature-title">Wet Bulb Globe Temperature</h3>
+              </div>
+              <span class="logic-feature-value">${wbgt.toFixed(1)}°C</span>
             </div>
-
-            <strong>${wbgt.toFixed(1)}°C</strong>
+            <p class="logic-feature-desc">Heat-stress metric that combines temperature, humidity, radiant heat and wind conditions.</p>
           </div>
-
-          <p>
-            Heat-stress metric that combines temperature, humidity,
-            radiant heat and wind conditions.
-          </p>
-
         </div>
-
       </div>
 
-
-      <!-- PIPELINE -->
-      <div class="logic-section-title">
-        <span>03</span>
-        RISK DECISION PIPELINE
+      <div class="logic-section">
+        <div class="logic-section-title"><span class="logic-section-number">03</span> RISK DECISION PIPELINE</div>
+        <div class="logic-pipeline">
+          <div class="logic-step">
+            <span class="logic-step-label">01</span>
+            <strong class="logic-step-title">LIVE WEATHER</strong>
+            <span class="logic-step-desc">Temperature · Humidity · Wind · Solar</span>
+          </div>
+          <div class="logic-arrow">→</div>
+          <div class="logic-step">
+            <span class="logic-step-label">02</span>
+            <strong class="logic-step-title">THERMAL STRESS</strong>
+            <span class="logic-step-desc">WBGT + environmental conditions</span>
+          </div>
+          <div class="logic-arrow">→</div>
+          <div class="logic-step">
+            <span class="logic-step-label">03</span>
+            <strong class="logic-step-title">HTSI</strong>
+            <span class="logic-step-desc">Ward-level thermal stress score</span>
+          </div>
+          <div class="logic-arrow">→</div>
+          <div class="logic-step">
+            <span class="logic-step-label">04</span>
+            <strong class="logic-step-title">RISK LEVEL</strong>
+            <span class="logic-step-desc">Normal · Moderate · High · Extreme</span>
+          </div>
+        </div>
       </div>
 
-      <div class="logic-pipeline">
-
-        <div class="logic-step">
-          <b>01</b>
-          <strong>LIVE WEATHER</strong>
-          <span>Temperature · Humidity · Wind · Solar</span>
+      <div class="logic-section">
+        <div class="logic-section-title"><span class="logic-section-number">04</span> RISK THRESHOLDS</div>
+        <div class="logic-thresholds">
+          <div class="logic-threshold" style="border-left: 4px solid #22c55e;">
+            <span class="logic-threshold-level">0–39</span>
+            <span class="logic-threshold-range">NORMAL</span>
+            <p class="logic-threshold-desc">Routine conditions</p>
+          </div>
+          <div class="logic-threshold" style="border-left: 4px solid #ffc107;">
+            <span class="logic-threshold-level">40–64</span>
+            <span class="logic-threshold-range">MODERATE</span>
+            <p class="logic-threshold-desc">Increase precautions</p>
+          </div>
+          <div class="logic-threshold" style="border-left: 4px solid #ff6d00;">
+            <span class="logic-threshold-level">65–84</span>
+            <span class="logic-threshold-range">HIGH</span>
+            <p class="logic-threshold-desc">Protect vulnerable groups</p>
+          </div>
+          <div class="logic-threshold" style="border-left: 4px solid #ff1744;">
+            <span class="logic-threshold-level">85–100</span>
+            <span class="logic-threshold-range">EXTREME</span>
+            <p class="logic-threshold-desc">Immediate heat-safety action</p>
+          </div>
         </div>
-
-        <div class="logic-arrow">→</div>
-
-        <div class="logic-step">
-          <b>02</b>
-          <strong>THERMAL STRESS</strong>
-          <span>WBGT + environmental conditions</span>
-        </div>
-
-        <div class="logic-arrow">→</div>
-
-        <div class="logic-step">
-          <b>03</b>
-          <strong>HTSI</strong>
-          <span>Ward-level thermal stress score</span>
-        </div>
-
-        <div class="logic-arrow">→</div>
-
-        <div class="logic-step">
-          <b>04</b>
-          <strong>RISK LEVEL</strong>
-          <span>Normal · Moderate · High · Extreme</span>
-        </div>
-
       </div>
 
-
-      <!-- THRESHOLDS -->
-      <div class="logic-section-title">
-        <span>04</span>
-        RISK THRESHOLDS
-      </div>
-
-      <div class="logic-thresholds">
-
-        <div>
-          <strong>0–39</strong>
-          <span>Normal</span>
-          <small>Routine conditions</small>
-        </div>
-
-        <div>
-          <strong>40–64</strong>
-          <span>Moderate</span>
-          <small>Increase precautions</small>
-        </div>
-
-        <div>
-          <strong>65–84</strong>
-          <span>High</span>
-          <small>Protect vulnerable groups</small>
-        </div>
-
-        <div>
-          <strong>85–100</strong>
-          <span>Extreme</span>
-          <small>Immediate heat-safety action</small>
-        </div>
-
-      </div>
-
-
-      <!-- DECISION -->
       <div class="logic-decision">
-
-        <div>
-          <span class="logic-label">CURRENT DECISION</span>
-          <h3>${riskLabel} Heat Risk</h3>
-          <p>
-            THERMAENGINE continuously evaluates the available ward conditions
-            and assigns the corresponding heat-risk category.
-          </p>
+        <div class="logic-decision-info">
+          <span class="logic-decision-label">CURRENT DECISION</span>
+          <h3 class="logic-decision-title">${riskLabel} Heat Risk</h3>
+          <p class="logic-decision-desc">THERMAENGINE continuously evaluates the available ward conditions and assigns the corresponding heat-risk category.</p>
         </div>
-
-        <div
-          class="logic-decision-score"
-          style="color:${riskColor};"
-        >
+        <div class="logic-decision-score" style="color:${riskColor};">
           ${htsi}
           <small>HTSI</small>
         </div>
-
       </div>
-
     </section>
   `;
 }
 
 function resourceView() {
   return `
-    <section class="panel">
-      <p class="eyebrow">COOLING ZONES</p>
-      <h2>Cooling centres and heat-care locations</h2>
-
-      ${coolingZones.map((zone) => `
-        <div class="rule">
-          <b>${zone.type}</b><br>
-          ${zone.name}<br>
-          <small>Latitude: ${zone.lat}, Longitude: ${zone.lng}</small>
+    <section class="panel panel-full">
+      <div class="panel-header">
+        <div class="panel-title-row">
+          <span class="panel-eyebrow">COOLING ZONES</span>
+          <h2 class="panel-title">Cooling centres and heat-care locations</h2>
         </div>
-      `).join("")}
+      </div>
+      <div class="panel-body">
+        <div class="resources-grid">
+          ${coolingZones.map((zone) => `
+            <div class="resource-card">
+              <span class="resource-type">${zone.type}</span>
+              <h3 class="resource-name">${zone.name}</h3>
+              <div class="resource-coords">Lat: ${zone.lat}, Lng: ${zone.lng}</div>
+              <div class="resource-ward">Ward: ${zone.wardId}</div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
     </section>
   `;
 }
@@ -1301,65 +589,31 @@ window.focusCoolingZone = (wardId) => {
     }
   }, 300);
 };
+
 function adminLoginView() {
   return `
-    <section class="admin-auth-page">
-
+    <section class="admin-auth panel-full">
       <div class="admin-auth-card">
-
         <div class="admin-auth-icon">🔐</div>
-
-        <div class="admin-auth-label">
-          OFFICIAL ACCESS
-        </div>
-
+        <div class="admin-auth-label">OFFICIAL ACCESS</div>
         <h1>Admin Authorization</h1>
-
-        <p>
-          Authorized personnel only. Enter your official credentials
-          to access the THERMAENGINE Heat Command Centre.
-        </p>
-
-        <div class="admin-auth-form">
-
-          <label for="adminId">
-            Official ID
-          </label>
-
-          <input
-            id="adminId"
-            type="text"
-            placeholder="Enter official ID"
-            autocomplete="off"
-          >
-
-          <label for="adminPassword">
-            Password
-          </label>
-
-          <input
-            id="adminPassword"
-            type="password"
-            placeholder="Enter password"
-          >
-
-          <button id="adminLoginBtn" type="button">
-            AUTHENTICATE
-          </button>
-
+        <p>Authorized personnel only. Enter your official credentials to access the THERMAENGINE Heat Command Centre.</p>
+        <form class="admin-auth-form" onsubmit="event.preventDefault();">
+          <label for="adminId">Official ID</label>
+          <input id="adminId" type="text" placeholder="Enter official ID" autocomplete="off">
+          <label for="adminPassword">Password</label>
+          <input id="adminPassword" type="password" placeholder="Enter password">
+          <button id="adminLoginBtn" type="button">AUTHENTICATE</button>
           <div id="adminAuthError"></div>
-
+        </form>
+        <div class="admin-auth-note">
+          <span aria-hidden="true">🔒</span> Restricted Government Control Centre
         </div>
-
-        <div class="admin-security-note">
-          🔒 Restricted Government Control Centre
-        </div>
-
       </div>
-
     </section>
   `;
 }
+
 function governmentControlCentre() {
   const wards = state.wards || [];
 
@@ -1392,287 +646,117 @@ function governmentControlCentre() {
       : "0.0";
 
   return `
-    <div class="government-console">
-
-      <!-- HEADER -->
-      <section class="gov-header panel">
-
+    <div class="government-console panel-full">
+      <section class="gov-header panel-full">
         <div>
-          <p class="eyebrow">AUTHORIZED OPERATIONS</p>
-
-          <h1>
-            GOVERNMENT HEAT RESPONSE
-            <span>CONTROL CENTRE</span>
-          </h1>
-
-          <p class="gov-subtitle">
-            Delhi NCR · Heatwave Intelligence & Response System
-          </p>
+          <span class="panel-eyebrow">AUTHORIZED OPERATIONS</span>
+          <h1 class="panel-title">GOVERNMENT HEAT RESPONSE<span>CONTROL CENTRE</span></h1>
+          <p class="gov-subtitle">Delhi NCR · Heatwave Intelligence & Response System</p>
         </div>
-
         <div class="gov-status-box">
-
           <div class="gov-status-row">
-            <span class="status-dot online"></span>
-            SYSTEM OPERATIONAL
+            <span class="gov-status-dot"></span> SYSTEM OPERATIONAL
           </div>
-
-          <div class="gov-status-meta">
-            LIVE DATA · ${new Date().toLocaleTimeString("en-IN")}
-          </div>
-
+          <div class="gov-status-meta">LIVE DATA · ${new Date().toLocaleTimeString("en-IN")}</div>
         </div>
-
       </section>
 
-
-      <!-- SITUATION OVERVIEW -->
       <section class="gov-section">
-
-        <div class="gov-section-heading">
-          <div>
-            <p class="eyebrow">SITUATION OVERVIEW</p>
-            <h2>Current Heat Situation</h2>
+        <div class="gov-section-header">
+          <div class="gov-section-title-row">
+            <span class="gov-section-eyebrow">SITUATION OVERVIEW</span>
+            <h2 class="gov-section-title">Current Heat Situation</h2>
           </div>
-
-          <span class="gov-live-badge">
-            ● LIVE
-          </span>
+          <span class="gov-badge gov-badge-live">● LIVE</span>
         </div>
-
-
-        <div class="gov-stat-grid">
-
-          <div class="gov-stat-card">
-            <span class="gov-stat-label">
-              CRITICAL WARDS
-            </span>
-
-            <strong>
-              ${criticalWards.length}
-            </strong>
-
-            <small>
-              Tier 4 · Extreme
-            </small>
+        <div class="gov-stats">
+          <div class="gov-stat">
+            <span class="gov-stat-label">CRITICAL WARDS</span>
+            <div class="gov-stat-value">${criticalWards.length}</div>
+            <small class="gov-stat-desc">Tier 4 · Extreme</small>
           </div>
-
-
-          <div class="gov-stat-card">
-            <span class="gov-stat-label">
-              HIGH-RISK WARDS
-            </span>
-
-            <strong>
-              ${highRiskWards.length}
-            </strong>
-
-            <small>
-              Tier 3+
-            </small>
+          <div class="gov-stat">
+            <span class="gov-stat-label">HIGH-RISK WARDS</span>
+            <div class="gov-stat-value">${highRiskWards.length}</div>
+            <small class="gov-stat-desc">Tier 3+</small>
           </div>
-
-
-          <div class="gov-stat-card">
-            <span class="gov-stat-label">
-              PEAK HTSI
-            </span>
-
-            <strong>
-              ${extremeHTSI}
-            </strong>
-
-            <small>
-              Highest ward score
-            </small>
+          <div class="gov-stat">
+            <span class="gov-stat-label">PEAK HTSI</span>
+            <div class="gov-stat-value">${extremeHTSI}</div>
+            <small class="gov-stat-desc">Highest ward score</small>
           </div>
-
-
-          <div class="gov-stat-card">
-            <span class="gov-stat-label">
-              AVERAGE HTSI
-            </span>
-
-            <strong>
-              ${averageHTSI}
-            </strong>
-
-            <small>
-              Across monitored wards
-            </small>
+          <div class="gov-stat">
+            <span class="gov-stat-label">AVERAGE HTSI</span>
+            <div class="gov-stat-value">${averageHTSI}</div>
+            <small class="gov-stat-desc">Across monitored wards</small>
           </div>
-
         </div>
-
       </section>
 
-
-      <!-- ALERT COMMAND -->
       <section class="gov-section">
-
-        <div class="gov-section-heading">
-
-          <div>
-            <p class="eyebrow">AUTHORIZED ACTION</p>
-            <h2>Alert Command</h2>
+        <div class="gov-section-header">
+          <div class="gov-section-title-row">
+            <span class="gov-section-eyebrow">AUTHORIZED ACTION</span>
+            <h2 class="gov-section-title">Alert Command</h2>
           </div>
-
-          <span class="gov-restricted">
-            GOVERNMENT ONLY
-          </span>
-
+          <span class="gov-badge gov-badge-restricted">GOVERNMENT ONLY</span>
         </div>
-
-
-        <div class="gov-command-grid">
-
+        <div class="gov-command">
           <div class="gov-command-info">
-
-            <div class="command-icon">
-              ⚠
+            <div class="gov-command-icon">⚠</div>
+            <div class="gov-command-text">
+              <h3>Issue Geo-Targeted Heat Alert</h3>
+              <p>Select a ward and prepare an official heat-risk notification for the selected area.</p>
             </div>
-
-            <div>
-
-              <h3>
-                Issue Geo-Targeted Heat Alert
-              </h3>
-
-              <p>
-                Select a ward and prepare an official
-                heat-risk notification for the selected area.
-              </p>
-
-            </div>
-
           </div>
-
-
           <div class="gov-command-form">
-
-            <label>
-              TARGET WARD
-
-              <select id="govAlertWard">
-
-                ${wards.map((ward) => `
-                  <option value="${ward.id}">
-                    ${ward.name}
-                  </option>
-                `).join("")}
-
-              </select>
-
-            </label>
-
-
-            <label>
-              ALERT LEVEL
-
-              <select id="govAlertLevel">
-
-                <option value="HIGH">
-                  HIGH
-                </option>
-
-                <option value="EXTREME">
-                  EXTREME
-                </option>
-
-              </select>
-
-            </label>
-
-
-            <label>
-              OFFICIAL MESSAGE
-
-              <textarea
-                id="govAlertMessage"
-                rows="4"
-              >Extreme heat conditions detected. Avoid prolonged outdoor exposure and use designated cooling centres.</textarea>
-
-            </label>
-
-
-            <button
-              id="issueGovAlert"
-              class="gov-primary-button"
-              type="button"
-            >
-              🚨 ISSUE HEAT ALERT
-            </button>
-
+            <label>TARGET WARD<select id="govAlertWard">${wards.map((ward) => `<option value="${ward.id}">${ward.name}</option>`).join("")}</select></label>
+            <label>ALERT LEVEL<select id="govAlertLevel"><option value="HIGH">HIGH</option><option value="EXTREME">EXTREME</option></select></label>
+            <label>OFFICIAL MESSAGE<textarea id="govAlertMessage" rows="4">Extreme heat conditions detected. Avoid prolonged outdoor exposure and use designated cooling centres.</textarea></label>
+            <button id="issueGovAlert" class="btn btn--danger gov-primary-btn">🚨 ISSUE HEAT ALERT</button>
           </div>
-
         </div>
-
       </section>
 
-
-      <!-- RESPONSE MONITOR -->
       <section class="gov-section">
-
-        <div class="gov-section-heading">
-
-          <div>
-            <p class="eyebrow">FIELD OPERATIONS</p>
-            <h2>Response Monitoring</h2>
+        <div class="gov-section-header">
+          <div class="gov-section-title-row">
+            <span class="gov-section-eyebrow">FIELD OPERATIONS</span>
+            <h2 class="gov-section-title">Response Monitoring</h2>
           </div>
-
         </div>
-
-
-        <div class="gov-response-grid">
-
+        <div class="gov-response">
           <div class="gov-response-card">
-            <span>COOLING CENTRES</span>
-            <strong>${coolingZones.length}</strong>
-            <small>Registered locations</small>
+            <span class="gov-response-label">COOLING CENTRES</span>
+            <div class="gov-response-value">${coolingZones.length}</div>
+            <small class="gov-response-desc">Registered locations</small>
           </div>
-
           <div class="gov-response-card">
-            <span>MONITORED WARDS</span>
-            <strong>${wards.length}</strong>
-            <small>Active intelligence coverage</small>
+            <span class="gov-response-label">MONITORED WARDS</span>
+            <div class="gov-response-value">${wards.length}</div>
+            <small class="gov-response-desc">Active intelligence coverage</small>
           </div>
-
           <div class="gov-response-card">
-            <span>RISK ENGINE</span>
-            <strong class="online-text">ONLINE</strong>
-            <small>Deterministic assessment</small>
+            <span class="gov-response-label">RISK ENGINE</span>
+            <div class="gov-response-value online-text">ONLINE</div>
+            <small class="gov-response-desc">Deterministic assessment</small>
           </div>
-
           <div class="gov-response-card">
-            <span>WEATHER FEED</span>
-            <strong class="online-text">
-              ${state.weather ? "ONLINE" : "OFFLINE"}
-            </strong>
-            <small>
-              ${state.weather ? "Live data available" : "Data unavailable"}
-            </small>
+            <span class="gov-response-label">WEATHER FEED</span>
+            <div class="gov-response-value ${state.weather ? "online-text" : ""}">${state.weather ? "ONLINE" : "OFFLINE"}</div>
+            <small class="gov-response-desc">${state.weather ? "Live data available" : "Data unavailable"}</small>
           </div>
-
         </div>
-
       </section>
 
-
-      <!-- PRIORITY QUEUE -->
       <section class="gov-section">
-
-        <div class="gov-section-heading">
-
-          <div>
-            <p class="eyebrow">PRIORITY QUEUE</p>
-            <h2>Wards Requiring Attention</h2>
+        <div class="gov-section-header">
+          <div class="gov-section-title-row">
+            <span class="gov-section-eyebrow">PRIORITY QUEUE</span>
+            <h2 class="gov-section-title">Wards Requiring Attention</h2>
           </div>
-
         </div>
-
-
         <div class="gov-priority-list">
-
           ${
             highRiskWards
               .sort(
@@ -1683,69 +767,32 @@ function governmentControlCentre() {
               .slice(0, 6)
               .map((ward) => `
                 <div class="gov-priority-row">
-
-                  <div class="priority-indicator"></div>
-
-                  <div class="priority-main">
-
-                    <strong>
-                      ${ward.name}
-                    </strong>
-
-                    <span>
-                      HTSI ${ward.assessment.htsi}
-                      ·
-                      ${ward.assessment.tier.label}
-                    </span>
-
+                  <div class="priority-bar" style="background:${ward.assessment.tier.color || '#ef4444'}"></div>
+                  <div class="priority-info">
+                    <div class="priority-name">${ward.name}</div>
+                    <div class="priority-meta">HTSI ${ward.assessment.htsi} · ${ward.assessment.tier.label}</div>
                   </div>
-
-                  <button
-                    class="gov-view-ward"
-                    data-gov-ward="${ward.id}"
-                    type="button"
-                  >
-                    VIEW WARD
-                  </button>
-
+                  <button class="btn btn--ghost btn--sm priority-btn gov-view-ward" data-gov-ward="${ward.id}">VIEW WARD</button>
                 </div>
               `)
               .join("")
           }
-
           ${
             highRiskWards.length === 0
-              ? `
-                <div class="gov-empty-state">
-                  ✓ No high-risk wards currently detected.
-                </div>
-              `
+              ? `<div class="gov-empty">✓ No high-risk wards currently detected.</div>`
               : ""
           }
-
         </div>
-
       </section>
 
-
-      <!-- FOOTER -->
       <footer class="gov-footer">
-
         <span>THERMAENGINE · NCR HEAT COMMAND</span>
-
-        <button
-          id="adminLogoutBtn"
-          type="button"
-          class="gov-logout-btn"
-        >
-          SIGN OUT
-        </button>
-
+        <button id="adminLogoutBtn" class="gov-logout">SIGN OUT</button>
       </footer>
-
     </div>
   `;
 }
+
 function initialiseRealMap() {
   if (state.leafletMap) {
     state.leafletMap.remove();
@@ -1764,120 +811,84 @@ function initialiseRealMap() {
   ).addTo(state.leafletMap);
 
   state.wards.forEach((ward) => {
+    const a = ward.assessment;
 
-  // Use the real assessment normally
-  const a = ward.assessment;
+    let simulatedHTSI = a.htsi;
+    let simulatedWBGT = a.metrics.wbgt;
+    let simulatedLabel = a.tier.label;
+    let simulatedColor = a.tier.color;
 
-  // Create simulated heatwave values
-  let simulatedHTSI = a.htsi;
-  let simulatedWBGT = a.metrics.wbgt;
-  let simulatedLabel = a.tier.label;
-  let simulatedColor = a.tier.color;
-
-  if (state.heatwaveSimulation) {
-
-    // Increase thermal stress
-    simulatedHTSI = Math.min(
-      100,
-      Math.round(a.htsi + 25)
-    );
-
-    // Increase perceived heat / WBGT
-    simulatedWBGT = Math.min(
-      50,
-      Number(a.metrics.wbgt) + 5
-    );
-
-    // Force stronger heat-risk categories
-    if (simulatedHTSI >= 85) {
-      simulatedLabel = "Extreme";
-      simulatedColor = "#ff1744";
-    } else if (simulatedHTSI >= 65) {
-      simulatedLabel = "High";
-      simulatedColor = "#ff6d00";
-    } else {
-      simulatedLabel = "Moderate";
-      simulatedColor = "#ffc107";
+    if (state.heatwaveSimulation) {
+      simulatedHTSI = Math.min(
+        100,
+        Math.round(a.htsi + 25)
+      );
+      simulatedWBGT = Math.min(
+        50,
+        Number(a.metrics.wbgt) + 5
+      );
+      if (simulatedHTSI >= 85) {
+        simulatedLabel = "Extreme";
+        simulatedColor = "#ff1744";
+      } else if (simulatedHTSI >= 65) {
+        simulatedLabel = "High";
+        simulatedColor = "#ff6d00";
+      } else {
+        simulatedLabel = "Moderate";
+        simulatedColor = "#ffc107";
+      }
     }
-  }
 
-  const marker = L.circleMarker(
-    [ward.lat, ward.lng],
-    {
-      radius: state.heatwaveSimulation ? 13 : 10,
-      color: "#ffffff",
-      weight: state.heatwaveSimulation ? 2 : 1,
-      fillColor: simulatedColor,
-      fillOpacity: 0.9
-    }
-  ).addTo(state.leafletMap);
+    const marker = L.circleMarker(
+      [ward.lat, ward.lng],
+      {
+        radius: state.heatwaveSimulation ? 13 : 10,
+        color: "#ffffff",
+        weight: state.heatwaveSimulation ? 2 : 1,
+        fillColor: simulatedColor,
+        fillOpacity: 0.9
+      }
+    ).addTo(state.leafletMap);
 
-  marker.bindPopup(`
-    <b>${ward.name}</b><br>
+    marker.bindPopup(`
+      <b>${ward.name}</b><br>
+      HTSI: ${simulatedHTSI}/100<br>
+      WBGT: ${simulatedWBGT}°C<br>
+      ${simulatedLabel} risk
+      ${state.heatwaveSimulation ? "<br><br><b>🔥 HEATWAVE SIMULATION</b>" : ""}
+    `);
 
-    HTSI:
-    ${simulatedHTSI}/100<br>
-
-    WBGT:
-    ${simulatedWBGT}°C<br>
-
-    ${simulatedLabel} risk
-
-    ${
-      state.heatwaveSimulation
-        ? "<br><br><b>🔥 HEATWAVE SIMULATION</b>"
-        : ""
-    }
-  `);
-
-  marker.on("click", () => {
-    state.selectedWardId = ward.id;
-    wardSelect.value = ward.id;
-    render();
+    marker.on("click", () => {
+      state.selectedWardId = ward.id;
+      wardSelect.value = ward.id;
+      render();
+    });
   });
-});;
 
   coolingZones.forEach((zone) => {
     const marker = L.marker([zone.lat, zone.lng]).addTo(state.leafletMap);
-
     marker.bindPopup(`
       <b>❄ ${zone.name}</b><br>
       ${zone.type}<br>
-      <button onclick="window.focusCoolingZone('${zone.wardId}')">
-        Show ward risk
-      </button>
+      <button onclick="window.focusCoolingZone('${zone.wardId}')">Show ward risk</button>
     `);
   });
 
-  window.focusCoolingZone = (wardId) => {
-    state.selectedWardId = wardId;
-    wardSelect.value = wardId;
-    render();
-  };
-   // Restore user's GPS marker after map re-render
-if (state.userLocation) {
-  const closestWard = nearestWard(
-    state.userLocation.lat,
-    state.userLocation.lng
-  );
-
-  const closestZone = nearestCoolingZone(
-    state.userLocation.lat,
-    state.userLocation.lng
-  );
-
-  if (closestWard && closestZone) {
-    // GPS marker will be restored by handleUserLocation()
+  if (state.userLocation) {
+    const closestWard = nearestWard(
+      state.userLocation.lat,
+      state.userLocation.lng
+    );
+    const closestZone = nearestCoolingZone(
+      state.userLocation.lat,
+      state.userLocation.lng
+    );
   }
-}
 }
 
 function locateUser() {
   if (!navigator.geolocation) {
-    showGpsStatus(
-      "GPS is not supported by this browser.",
-      "error"
-    );
+    showGpsStatus("GPS is not supported by this browser.", "error");
     return;
   }
 
@@ -1891,6 +902,7 @@ function locateUser() {
     }
   );
 }
+
 function handleUserLocation(position) {
   const lat = position.coords.latitude;
   const lng = position.coords.longitude;
@@ -1907,27 +919,17 @@ function handleUserLocation(position) {
 
   if (!closestWard) return;
 
-  /*
-   * Keep the selected ward synchronized with GPS.
-   */
   state.selectedWardId = closestWard.id;
 
   const wardSelectElement = document.querySelector("#wardSelect");
-
   if (wardSelectElement) {
     wardSelectElement.value = closestWard.id;
   }
 
-  /*
-   * Add/update the user's location marker
-   * whenever the map is available.
-   */
   if (state.leafletMap && window.L) {
-
     if (state.userMarker) {
       state.leafletMap.removeLayer(state.userMarker);
     }
-
     state.userMarker = L.circleMarker([lat, lng], {
       radius: 8,
       color: "#42d9ff",
@@ -1941,186 +943,78 @@ function handleUserLocation(position) {
         ${closestWard.name}<br>
         GPS accuracy: ±${Math.round(position.coords.accuracy)} m
       `);
-
-    state.leafletMap.setView(
-      [lat, lng],
-      13
-    );
+    state.leafletMap.setView([lat, lng], 13);
   }
 
-  /*
-   * Check whether the user is close to
-   * a dangerous heat-risk ward.
-   */
-  checkNearbyHeatRisk(
-    lat,
-    lng,
-    closestWard,
-    closestZone
-  );
- // Keep the GPS-nearest ward selected
-// without changing the current page.
-state.selectedWardId = closestWard.id;
+  checkNearbyHeatRisk(lat, lng, closestWard, closestZone);
 
-if (wardSelect) {
-  wardSelect.value = closestWard.id;
+  state.selectedWardId = closestWard.id;
+  if (wardSelect) {
+    wardSelect.value = closestWard.id;
+  }
+  if (state.currentView === "map") {
+    render();
+  }
 }
 
-/*
- * Only refresh the page if the user is already
- * viewing Map View.
- *
- * GPS must NOT force another section back to Map View.
- */
-if (state.currentView === "map") {
-  render();
-}
-}
-
-function checkNearbyHeatRisk(
-  lat,
-  lng,
-  ward,
-  zone
-) {
+function checkNearbyHeatRisk(lat, lng, ward, zone) {
   if (!ward || !ward.assessment) return;
 
-  const distance = distanceInKm(
-    lat,
-    lng,
-    ward.lat,
-    ward.lng
-  );
-
-  const riskLevel =
-    Number(ward.assessment.tier?.level || 0);
-
-  /*
-   * VERY CLOSE = within 1.5 km
-   *
-   * Tier 3 = High
-   * Tier 4 = Very High
-   * Tier 5 = Extreme
-   */
+  const distance = distanceInKm(lat, lng, ward.lat, ward.lng);
+  const riskLevel = Number(ward.assessment.tier?.level || 0);
   const VERY_CLOSE_KM = 1.5;
+  const isHighRisk = riskLevel >= 3;
+  const isVeryClose = distance <= VERY_CLOSE_KM;
 
-  const isHighRisk =
-    riskLevel >= 3;
+  if (!isHighRisk || !isVeryClose) return;
 
-  const isVeryClose =
-    distance <= VERY_CLOSE_KM;
-
-  if (!isHighRisk || !isVeryClose) {
-    return;
-  }
-
-  /*
-   * Prevent the same ward from repeatedly
-   * triggering an alert every few seconds.
-   */
-  if (state.lastRiskAlertWard === ward.id) {
-    return;
-  }
-
+  if (state.lastRiskAlertWard === ward.id) return;
   state.lastRiskAlertWard = ward.id;
 
-  const message =
-    `${ward.name} is ${distance.toFixed(1)} km away. ` +
-    `${ward.assessment.tier.label} heat risk detected.`;
-
-  showNearbyHeatAlert(
-    ward,
-    distance,
-    message
-  );
+  const message = `${ward.name} is ${distance.toFixed(1)} km away. ${ward.assessment.tier.label} heat risk detected.`;
+  showNearbyHeatAlert(ward, distance, message);
 }
-function showNearbyHeatAlert(
-  ward,
-  distance,
-  message
-) {
-  /*
-   * In-app notification
-   */
-  const toast = document.querySelector("#toast");
 
+function showNearbyHeatAlert(ward, distance, message) {
+  const toast = document.querySelector("#toast");
   if (toast) {
     toast.innerHTML = `
       <div class="gps-risk-alert">
-
-        <div class="gps-risk-alert-title">
-          🚨 HEAT RISK ALERT
-        </div>
-
-        <div class="gps-risk-alert-main">
-          ${ward.name}
-        </div>
-
-        <div class="gps-risk-alert-info">
-          ${ward.assessment.tier.label}
-          · ${distance.toFixed(1)} km from you
-        </div>
-
-        <div class="gps-risk-alert-action">
-          Move toward a cooling centre and avoid
-          prolonged outdoor exposure.
-        </div>
-
+        <div class="gps-risk-title">🚨 HEAT RISK ALERT</div>
+        <div class="gps-risk-ward">${ward.name}</div>
+        <div class="gps-risk-meta">${ward.assessment.tier.label} · ${distance.toFixed(1)} km from you</div>
+        <div class="gps-risk-action">Move toward a cooling centre and avoid prolonged outdoor exposure.</div>
       </div>
     `;
-
     toast.classList.add("show");
-
-    setTimeout(() => {
-      toast.classList.remove("show");
-    }, 10000);
+    setTimeout(() => { toast.classList.remove("show"); }, 10000);
   }
 
-  /*
-   * Browser notification
-   */
   if ("Notification" in window) {
-
     if (Notification.permission === "granted") {
-
-      new Notification(
-        "ThermaEngine · Nearby Heat Risk",
-        {
-          body: message,
-          icon: "/favicon.ico"
+      new Notification("ThermaEngine · Nearby Heat Risk", { body: message, icon: "/favicon.ico" });
+    } else if (Notification.permission === "default") {
+      Notification.requestPermission().then((permission) => {
+        if (permission === "granted") {
+          new Notification("ThermaEngine · Nearby Heat Risk", { body: message });
         }
-      );
-
-    } else if (
-      Notification.permission === "default"
-    ) {
-
-      Notification.requestPermission()
-        .then((permission) => {
-
-          if (permission === "granted") {
-
-            new Notification(
-              "ThermaEngine · Nearby Heat Risk",
-              {
-                body: message
-              }
-            );
-
-          }
-
-        })
-        .catch(() => {});
+      }).catch(() => {});
     }
   }
 }
 
 function bindEvents() {
-  /* =========================
-     NAVIGATION MENU
-     ========================= */
+  document.querySelectorAll(".sidebar-nav .nav-item").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const view = link.dataset.view;
+      if (!view) return;
+      if (view === "admin" && !adminAuthorized) return;
+      state.currentView = view;
+      render();
+    });
+  });
 
-  // ... (existing code, but ensure we only bind logout once) ...
   if (!_adminLogoutBound) {
     const logout = document.querySelector("#adminLogoutBtn");
     if (logout) {
@@ -2134,69 +1028,29 @@ function bindEvents() {
     }
   }
 
-  const menuButton = document.querySelector("#menuButton");
-const navigationDropdown =
-  document.querySelector("#navigationDropdown");
-
-if (menuButton && navigationDropdown) {
-
-  menuButton.onclick = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    navigationDropdown.classList.toggle("open");
-  };
-
-}document.querySelectorAll(".nav-option").forEach((button) => {
-  button.onclick = (event) => {
-    event.stopPropagation();
-
-    const view = button.dataset.view;
-
-    if (!view) return;
-
-    state.currentView = view;
-
-    setActiveTab();
-
-    navigationDropdown?.classList.remove("open");
-
-    render();
-  };
-});
-      document.querySelectorAll("[data-alert-view]").forEach((button) => {
+  document.querySelectorAll("[data-alert-view]").forEach((button) => {
     button.addEventListener("click", () => {
-
       const wardId = button.dataset.alertView;
-
       state.selectedWardId = wardId;
       state.currentView = "map";
-
-      wardSelect.value = wardId;
-
-      setActiveTab();
+      if (wardSelect) wardSelect.value = wardId;
       render();
-
     });
   });
+
   document.querySelectorAll("[data-ward-row]").forEach((row) => {
     row.addEventListener("click", () => {
       state.selectedWardId = row.dataset.wardRow;
       state.currentView = "map";
-      wardSelect.value = state.selectedWardId;
-      setActiveTab();
+      if (wardSelect) wardSelect.value = state.selectedWardId;
       render();
     });
   });
 
   const locateButton = document.querySelector("#locateMe");
-
   if (locateButton) {
     locateButton.addEventListener("click", locateUser);
   }
-    /* =========================
-     THERMAAI
-     ========================= */
 
   const thermaAIButton = document.querySelector("#thermaAIButton");
   const thermaAIChat = document.querySelector("#thermaAIChat");
@@ -2207,161 +1061,80 @@ if (menuButton && navigationDropdown) {
   if (thermaAIButton && thermaAIChat) {
     thermaAIButton.onclick = () => {
       thermaAIChat.classList.toggle("open");
-
       if (thermaAIChat.classList.contains("open")) {
         thermaAIInput?.focus();
       }
     };
   }
-
   if (thermaAIClose) {
-    thermaAIClose.onclick = () => {
-      thermaAIChat?.classList.remove("open");
-    };
+    thermaAIClose.onclick = () => { thermaAIChat?.classList.remove("open"); };
   }
 
   function sendThermaAIMessage(text) {
-
     if (!text || !text.trim()) return;
-
     const messages = document.querySelector("#thermaAIMessages");
-
     if (!messages) return;
 
     const userMessage = document.createElement("div");
-
     userMessage.className = "therma-ai-message user";
-
     userMessage.textContent = text;
-
     messages.appendChild(userMessage);
-
     thermaAIInput.value = "";
-
     messages.scrollTop = messages.scrollHeight;
 
-      const typingMessage = document.createElement("div");
+    const typingMessage = document.createElement("div");
+    typingMessage.className = "therma-ai-message ai";
+    typingMessage.innerHTML = `<div class="message-label">THERMAAI</div>Analysing dashboard data...`;
+    messages.appendChild(typingMessage);
+    messages.scrollTop = messages.scrollHeight;
 
-  typingMessage.className = "therma-ai-message ai";
-
-  typingMessage.innerHTML = `
-    <div class="message-label">THERMAAI</div>
-    Analysing dashboard data...
-  `;
-
-  messages.appendChild(typingMessage);
-
-  messages.scrollTop = messages.scrollHeight;
-
-  fetch("/api/ai", {
-    method: "POST",
-
-    headers: {
-      "Content-Type": "application/json"
-    },
-
-    body: JSON.stringify({
-      message: text,
-      context: {
-        selectedWard: selectedWard(),
-        currentHour: state.hour
-      }
+    fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, context: { selectedWard: selectedWard(), currentHour: state.hour } })
     })
-  })
-    .then(async (response) => {
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || "AI request failed"
-        );
-      }
-
-      return data;
-
-    })
-    .then((data) => {
-
-      typingMessage.innerHTML = `
-        <div class="message-label">THERMAAI</div>
-        ${data.answer.replace(/\n/g, "<br>")}
-      `;
-
-    })
-    .catch((error) => {
-
-      console.error(error);
-
-      typingMessage.innerHTML = `
-        <div class="message-label">THERMAAI</div>
-        Unable to connect to the AI service right now.
-      `;
-
-    });
-
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "AI request failed");
+        return data;
+      })
+      .then((data) => {
+        typingMessage.innerHTML = `<div class="message-label">THERMAAI</div>${data.answer.replace(/\n/g, "<br>")}`;
+      })
+      .catch((error) => {
+        console.error(error);
+        typingMessage.innerHTML = `<div class="message-label">THERMAAI</div>Unable to connect to the AI service right now.`;
+      });
   }
 
   if (thermaAISend) {
-    thermaAISend.onclick = () => {
-      sendThermaAIMessage(thermaAIInput?.value);
-    };
+    thermaAISend.onclick = () => { sendThermaAIMessage(thermaAIInput?.value); };
   }
-
   if (thermaAIInput) {
     thermaAIInput.onkeydown = (event) => {
-
       if (event.key === "Enter") {
         event.preventDefault();
         sendThermaAIMessage(thermaAIInput.value);
       }
-
     };
   }
-
   document.querySelectorAll(".ai-suggestion").forEach((button) => {
-
-    button.onclick = () => {
-
-      const text = button.textContent.trim();
-
-      sendThermaAIMessage(text);
-
-    };
-
+    button.onclick = () => { sendThermaAIMessage(button.textContent.trim()); };
   });
 
-  // ===============================
-  // GOVERNMENT ALERT COMMAND
-  // ===============================
   const issueGovAlert = document.querySelector("#issueGovAlert");
-
   if (issueGovAlert) {
     issueGovAlert.addEventListener("click", async () => {
       const wardId = document.querySelector("#govAlertWard")?.value;
       const level = document.querySelector("#govAlertLevel")?.value;
       const message = document.querySelector("#govAlertMessage")?.value;
-
       const ward = state.wards.find((item) => item.id === wardId);
-
       if (!ward) return;
-
-      // Disable button during processing
       issueGovAlert.disabled = true;
       issueGovAlert.textContent = "ISSUING...";
-
       try {
-        // In a real deployment this would POST to /api/admin/alert
-        console.log("Government alert issued:", {
-          ward: ward.name,
-          level,
-          message
-        });
-
-        showGpsStatus(
-          `Official ${level} heat alert issued for ${ward.name}.`,
-          "success"
-        );
+        console.log("Government alert issued:", { ward: ward.name, level, message });
+        showGpsStatus(`Official ${level} heat alert issued for ${ward.name}.`, "success");
       } catch (err) {
         showGpsStatus("Failed to issue alert. Try again.", "error");
       } finally {
@@ -2371,412 +1144,177 @@ if (menuButton && navigationDropdown) {
     });
   }
 
-
-  document
-    .querySelectorAll("[data-gov-ward]")
-    .forEach((button) => {
-
-      button.addEventListener(
-        "click",
-        () => {
-
-          const wardId =
-            button.dataset.govWard;
-
-          state.selectedWardId = wardId;
-
-          state.currentView = "map";
-
-          if (wardSelect) {
-            wardSelect.value = wardId;
-          }
-
-          render();
-
-        }
-      );
-
+  document.querySelectorAll("[data-gov-ward]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const wardId = button.dataset.govWard;
+      state.selectedWardId = wardId;
+      state.currentView = "map";
+      const ws = getWardSelect();
+      if (ws) ws.value = wardId;
+      render();
     });
-    // ===============================
-// 🔐 ADMIN LOGIN
-// ===============================
+  });
 
-const adminLoginBtn = document.querySelector("#adminLoginBtn");
-
-if (adminLoginBtn) {
-
-  adminLoginBtn.onclick = async () => {
-
-    const id = document.querySelector("#adminId")?.value.trim();
-    const password = document.querySelector("#adminPassword")?.value;
-
-    const errorBox = document.querySelector("#adminAuthError");
-
-    if (!id || !password) {
-      if (errorBox) errorBox.textContent = "Please enter both ID and password.";
-      return;
-    }
-
-    try {
-      const response = await fetch("/api/auth/admin", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, password })
-      });
-
-      const data = await response.json();
-
-      if (data.ok && data.token) {
-        adminAuthorized = true;
-        adminToken = data.token;
-        console.log("🔐 ADMIN AUTHORIZATION SUCCESSFUL");
-        state.currentView = "admin";
-        render();
-      } else {
-        if (errorBox) errorBox.textContent = "❌ Invalid official ID or password.";
-        console.log("🚫 UNAUTHORIZED ADMIN ACCESS");
+  const adminLoginBtn = document.querySelector("#adminLoginBtn");
+  if (adminLoginBtn) {
+    adminLoginBtn.onclick = async () => {
+      const id = document.querySelector("#adminId")?.value.trim();
+      const password = document.querySelector("#adminPassword")?.value;
+      const errorBox = document.querySelector("#adminAuthError");
+      if (!id || !password) {
+        if (errorBox) errorBox.textContent = "Please enter both ID and password.";
+        return;
       }
-    } catch (err) {
-      if (errorBox) errorBox.textContent = "⚠ Connection error. Please try again.";
-      console.error("Admin auth error:", err);
-    }
-  };
+      try {
+        const response = await fetch("/api/auth/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, password })
+        });
+        const data = await response.json();
+        if (data.ok && data.token) {
+          adminAuthorized = true;
+          adminToken = data.token;
+          console.log("🔐 ADMIN AUTHORIZATION SUCCESSFUL");
+          state.currentView = "admin";
+          render();
+        } else {
+          if (errorBox) errorBox.textContent = "❌ Invalid official ID or password.";
+          console.log("🚫 UNAUTHORIZED ADMIN ACCESS");
+        }
+      } catch (err) {
+        if (errorBox) errorBox.textContent = "⚠ Connection error. Please try again.";
+        console.error("Admin auth error:", err);
+      }
+    };
+  }
 }
-}  // <-- closes bindEvents()
 
 function setActiveTab() {
   document.querySelectorAll(".nav-option").forEach((button) => {
     const view = button.dataset.view;
-
-    // Unauthenticated users cannot access admin
     if (view === "admin" && !adminAuthorized) {
       button.disabled = true;
       return;
     }
-
     button.disabled = false;
-    button.classList.toggle(
-      "active",
-      view === state.currentView
-    );
+    button.classList.toggle("active", view === state.currentView);
   });
 }
-function basicView(ward, weather = state.weather) {
-  const assessment = ward?.assessment;
 
-  const riskLabel = assessment?.tier?.label || "Unknown";
-  const riskColor = assessment?.tier?.color || "#64748b";
-  const htsi = assessment?.htsi ?? "--";
-  const wbgt = assessment?.metrics?.wbgt ?? "--";
+function getViewContent() {
+  switch (state.currentView) {
+    case "map": return mapView();
+    case "dashboard": return dashboardView();
+    case "logic": return logicView();
+    case "resources": return resourceView();
+    case "admin": return adminAuthorized ? governmentControlCentre() : adminLoginView();
+    default: return mapView();
+  }
+}
 
-  const temperature =
-    weather?.temperature ??
-    weather?.temp ??
-    "--";
-
-  const humidity =
-    weather?.humidity ??
-    "--";
-
-  const wind =
-    weather?.windSpeed ??
-    weather?.wind_speed ??
-    "--";
-
-  const nearestZone = state.userLocation
-    ? nearestCoolingZone(
-        state.userLocation.lat,
-        state.userLocation.lng
-      )
-    : null;
+function dashboardLayout(viewHtml) {
+  const pageTitles = {
+    map: "Intelligence Map",
+    dashboard: "Situation Dashboard",
+    logic: "Risk Logic",
+    resources: "Cooling Resources",
+    admin: "Command Centre"
+  };
 
   return `
-    <section class="citizen-page">
-
-      <div class="citizen-hero">
-        <div>
-          <div class="citizen-kicker">CITIZEN SAFETY</div>
-          <h1>Know Your Heat Risk</h1>
-          <p>
-            Real-time heat information for your location in Delhi-NCR.
-          </p>
+    <div class="dashboard-layout">
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <span class="wordmark">therma<span>engine</span></span>
+          <small style="font-size: var(--text-xs); color: var(--text-muted); font-family: var(--font-outlier);">DELHI NCR HEAT COMMAND</small>
         </div>
-
-        <div class="citizen-live">
-          <span class="live-dot"></span>
-          LIVE
+        <nav class="sidebar-nav" role="navigation" aria-label="Dashboard navigation">
+          <a class="nav-item ${state.currentView === 'map' ? 'active' : ''}" href="#" data-view="map" role="menuitem"><span aria-hidden="true">🗺</span> Intelligence Map</a>
+          <a class="nav-item ${state.currentView === 'dashboard' ? 'active' : ''}" href="#" data-view="dashboard" role="menuitem"><span aria-hidden="true">📊</span> Situation Dashboard</a>
+          <a class="nav-item ${state.currentView === 'logic' ? 'active' : ''}" href="#" data-view="logic" role="menuitem"><span aria-hidden="true">⚙</span> Risk Logic</a>
+          <a class="nav-item ${state.currentView === 'resources' ? 'active' : ''}" href="#" data-view="resources" role="menuitem"><span aria-hidden="true">❄</span> Cooling Resources</a>
+          <a class="nav-item ${state.currentView === 'admin' ? 'active' : ''}" href="#" data-view="admin" role="menuitem" ${!adminAuthorized ? 'aria-disabled="true" style="opacity:0.4;pointer-events:none"' : ''}><span aria-hidden="true">🔐</span> Command Centre</a>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="sidebar-footer-label">LAST UPDATE</div>
+          <div class="sidebar-footer-time" id="sidebarTime">--:--:--</div>
         </div>
-      </div>
+      </aside>
 
-      <div class="citizen-location-card">
-
-        <div class="citizen-location-icon">📍</div>
-
-        <div class="citizen-location-info">
-          <span class="citizen-label">YOUR LOCATION</span>
-          <strong>
-            ${state.userLocation ? "Your current location" : "Location not detected"}
-          </strong>
-          <small>${ward?.name || "Ward information unavailable"}</small>
-        </div>
-
-        <button
-          class="citizen-location-btn"
-          onclick="locateUser()"
-        >
-          UPDATE LOCATION
-        </button>
-
-      </div>
-
-      <div class="citizen-risk-card">
-
-        <div class="citizen-risk-header">
-
-          <div>
-            <span class="citizen-label">CURRENT HEAT RISK</span>
-            <h2>${riskLabel.toUpperCase()}</h2>
+      <div class="content">
+        <header class="content-header" role="banner">
+          <div class="content-header-left">
+            <h1 id="pageTitle" style="font-family: var(--font-display); font-size: var(--text-lg); letter-spacing: -0.02em;">${pageTitles[state.currentView] || "Dashboard"}</h1>
           </div>
-
-          <div
-            class="citizen-risk-badge"
-            style="background:${riskColor};"
-          >
-            ${htsi}/100
-          </div>
-
-        </div>
-
-        <div class="citizen-risk-bar">
-          <div
-            class="citizen-risk-fill"
-            style="
-              width:${Math.min(100, Number(htsi) || 0)}%;
-              background:${riskColor};
-            "
-          ></div>
-        </div>
-
-        <div class="citizen-risk-metrics">
-
-          <div>
-            <span>HTSI</span>
-            <strong>${htsi}</strong>
-          </div>
-
-          <div>
-            <span>WBGT</span>
-            <strong>${wbgt}°C</strong>
-          </div>
-
-          <div>
-            <span>WARD</span>
-            <strong>${ward?.name || "--"}</strong>
-          </div>
-
-        </div>
-
-      </div>
-
-      <div class="citizen-grid">
-
-        <div class="citizen-card weather-card">
-
-          <div class="citizen-card-title">
-            <span>🌡</span>
-            CURRENT WEATHER
-          </div>
-
-          <div class="citizen-temperature">
-            ${temperature}${temperature !== "--" ? "°C" : ""}
-          </div>
-
-          <div class="citizen-weather-row">
-            <span>Humidity</span>
-            <strong>
-              ${humidity}${humidity !== "--" ? "%" : ""}
-            </strong>
-          </div>
-
-          <div class="citizen-weather-row">
-            <span>Wind</span>
-            <strong>
-              ${wind}${wind !== "--" ? " km/h" : ""}
-            </strong>
-          </div>
-
-        </div>
-
-        <div class="citizen-card safety-card">
-
-          <div class="citizen-card-title">
-            <span>⚠</span>
-            WHAT YOU SHOULD DO
-          </div>
-
-          <div class="citizen-actions">
-
-            <div class="citizen-action">
-              <span>1</span>
-              <p>Stay hydrated and drink water regularly.</p>
+          <div class="content-header-right" style="display: flex; align-items: center; gap: var(--space-md);">
+            <div class="header-clock">
+              <div class="header-clock-label">LIVE · DELHI IST</div>
+              <div id="headerLiveTime" class="header-clock-time">--:--:--</div>
             </div>
-
-            <div class="citizen-action">
-              <span>2</span>
-              <p>Avoid unnecessary outdoor activity during peak heat.</p>
-            </div>
-
-            <div class="citizen-action">
-              <span>3</span>
-              <p>Prefer shaded or cooler areas when outdoors.</p>
-            </div>
-
-            <div class="citizen-action">
-              <span>4</span>
-              <p>Check on children, elderly people and vulnerable persons.</p>
-            </div>
-
+            <button id="simulate" class="btn btn--ghost" title="Heatwave simulation" style="min-height: 40px; padding: 0 var(--space-md);">🔥</button>
+            <button id="export" class="btn btn--ghost" title="Export GeoJSON" style="min-height: 40px; padding: 0 var(--space-md);">⬇</button>
+            <button id="thermaAIButton" class="btn btn--primary" style="min-height: 40px; padding: 0 var(--space-md);">🤖 ThermaAI</button>
           </div>
-
-        </div>
-
+        </header>
+        <main class="content-main" id="app-main" role="main">${viewHtml}</main>
       </div>
-
-      <div class="citizen-card cooling-card">
-
-        <div class="citizen-card-title">
-          <span>❄</span>
-          NEAREST COOLING CENTRE
-        </div>
-
-        ${
-          nearestZone
-            ? `
-              <div class="cooling-zone-info">
-
-                <div>
-                  <strong>${nearestZone.name}</strong>
-                  <span>${nearestZone.type}</span>
-                </div>
-
-                <button
-                  onclick="window.focusCoolingZone('${nearestZone.wardId}')"
-                >
-                  VIEW ON MAP
-                </button>
-
-              </div>
-            `
-            : `
-              <div class="citizen-empty">
-                Enable location access to find the nearest cooling centre.
-              </div>
-            `
-        }
-
-      </div>
-
-      <div class="citizen-alert">
-
-        <div class="citizen-alert-icon">📢</div>
-
-        <div>
-          <strong>HEAT SAFETY ALERT</strong>
-          <p>
-            Follow local heat advisories and reduce exposure during
-            peak afternoon temperatures.
-          </p>
-        </div>
-
-      </div>
-
-    </section>
+    </div>
   `;
 }
+
+function updateSidebarClock() {
+  const el = document.querySelector("#sidebarTime");
+  const headerEl = document.querySelector("#headerLiveTime");
+  if (!el && !headerEl) return;
+  const now = new Date();
+  const timeFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  const timeStr = timeFormatter.format(now);
+  if (el) el.textContent = timeStr;
+  if (headerEl) headerEl.textContent = timeStr;
+}
+
 function render() {
-  if (state.currentView === "map") {
-    app.innerHTML = mapView();
+  const viewHtml = getViewContent();
+  app.innerHTML = dashboardLayout(viewHtml);
+
+  updateSidebarClock();
+  if (!state._sidebarClockTimer) {
+    state._sidebarClockTimer = setInterval(updateSidebarClock, 1000);
   }
 
-  if (state.currentView === "dashboard") {
-    app.innerHTML = dashboardView();
-  }
-
-  if (state.currentView === "logic") {
-    app.innerHTML = logicView();
-  }
-
-  if (state.currentView === "resources") {
-    app.innerHTML = resourceView();
-  }
-
-  if (state.currentView === "citizen") {
-  const citizenWard =
-    state.wards.find((ward) => ward.id === state.selectedWardId) ||
-    state.wards[0];
-
-  app.innerHTML = basicView(citizenWard, state.weather);
-}
-if (state.currentView === "admin") {
-
-  if (adminAuthorized) {
-    app.innerHTML = governmentControlCentre();
-  } else {
-    app.innerHTML = adminLoginView();
-  }
-
-}
-  setActiveTab();
   bindEvents();
+  bindWardSelect();
+  bindHourSlider();
 
   if (state.currentView === "map") {
     initialiseRealMap();
-    // Start clock only when map is active; stop it otherwise
-    if (!state._mapClockTimer) {
-      state._mapClockTimer = setInterval(updateMapLiveClock, 1000);
-    }
   } else {
-    clearInterval(state._mapClockTimer);
-    state._mapClockTimer = null;
+    if (state._mapClockTimer) { clearInterval(state._mapClockTimer); state._mapClockTimer = null; }
     stopAutomaticGPS();
   }
+
   const map2dBtn = document.querySelector("#map2dBtn");
   const map3dBtn = document.querySelector("#toggle3d");
-
   if (map2dBtn) {
     map2dBtn.addEventListener("click", () => {
-      if (window.heatwave3DMap) {
-        window.heatwave3DMap.remove();
-        window.heatwave3DMap = null;
-    }
-
-    initialiseRealMap();
-  });
+      if (window.heatwave3DMap) { window.heatwave3DMap.remove(); window.heatwave3DMap = null; }
+      initialiseRealMap();
+    });
+  }
+  if (map3dBtn) {
+    map3dBtn.addEventListener("click", () => { open3DMap(); });
+  }
 }
 
-if (map3dBtn) {
-  map3dBtn.addEventListener("click", () => {
-    open3DMap();
-  });
-}
-}
 async function loadLiveWeather() {
   state.weatherLoading = true;
   state.weatherError = null;
-
   try {
     const response = await fetch("/api/weather");
-
-    if (!response.ok) {
-      throw new Error("Weather request failed");
-    }
-
+    if (!response.ok) throw new Error("Weather request failed");
     const data = await response.json();
-
-    if (!data.ok) {
-      throw new Error(data.error || "Weather unavailable");
-    }
-
+    if (!data.ok) throw new Error(data.error || "Weather unavailable");
     state.weather = data;
   } catch (error) {
     console.error("Live weather error:", error);
@@ -2785,233 +1323,102 @@ async function loadLiveWeather() {
     state.weatherLoading = false;
   }
 }
+
 async function simulateHeatwaveTimeline() {
-  // Get the current real hour in Delhi/India
   const now = new Date();
   const currentHour = now.getHours();
-
   state.heatwaveSimulation = true;
-
-  const hourSlider = document.querySelector("#hour");
-  const timeLabel = document.querySelector("#timeLabel");
-
-  // Replay from midnight up to the current hour
   for (let hour = 0; hour <= currentHour; hour++) {
     state.hour = hour;
-
-    // Move the timeline slider
-    if (hourSlider) {
-      hourSlider.value = hour;
-    }
-
-    // Update timeline label
-    if (timeLabel) {
-      timeLabel.textContent =
-        `${String(hour).padStart(2, "0")}:00 IST · 🔥 HEATWAVE SIMULATION`;
-    }
-
-    // Fetch actual ward data for this hour
+    const hs = getHourSlider();
+    const tl = getTimeLabel();
+    if (hs) hs.value = hour;
+    if (tl) tl.textContent = `${String(hour).padStart(2, "0")}:00 IST · 🔥 HEATWAVE SIMULATION`;
     const response = await fetch(`/api/wards?hour=${hour}`);
     state.wards = await response.json();
-
-    // Update ward selector
-    wardSelect.innerHTML = state.wards.map((ward) => {
-      return `<option value="${ward.id}">${ward.name}</option>`;
-    }).join("");
-
-    wardSelect.value = state.selectedWardId;
-
-    // Render the map with this hour's risk
+    const ws = getWardSelect();
+    if (ws) {
+      ws.innerHTML = state.wards.map((ward) => `<option value="${ward.id}">${ward.name}</option>`).join("");
+      ws.value = state.selectedWardId;
+    }
     render();
-
-    // Wait before moving to the next hour
     await new Promise((resolve) => setTimeout(resolve, 700));
   }
-
   showToast("🔥 HEATWAVE SIMULATION COMPLETE");
 }
+
 async function loadWards() {
   const response = await fetch(`/api/wards?hour=${state.hour}`);
   state.wards = await response.json();
-
-  wardSelect.innerHTML = state.wards.map((ward) => {
-    return `<option value="${ward.id}">${ward.name}</option>`;
-  }).join("");
-
-  wardSelect.value = state.selectedWardId;
-
+  const ws = getWardSelect();
+  if (ws) {
+    ws.innerHTML = state.wards.map((ward) => `<option value="${ward.id}">${ward.name}</option>`).join("");
+    ws.value = state.selectedWardId;
+  }
   render();
 }
 
-wardSelect.addEventListener("change", (event) => {
-  state.selectedWardId = event.target.value;
-  render();
-});
+function bindWardSelect() {
+  const ws = getWardSelect();
+  if (ws && !ws.dataset.bound) {
+    ws.addEventListener("change", (event) => {
+      state.selectedWardId = event.target.value;
+      render();
+    });
+    ws.dataset.bound = "true";
+  }
+}
 
-hourSlider.addEventListener("input", async (event) => {
-  state.hour = Number(event.target.value);
-  timeLabel.textContent = `${String(state.hour).padStart(2, "0")}:00 IST`;
-  await loadWards();
-});
+function bindHourSlider() {
+  const hs = getHourSlider();
+  const tl = getTimeLabel();
+  if (hs && !hs.dataset.bound) {
+    hs.addEventListener("input", async (event) => {
+      state.hour = Number(event.target.value);
+      if (tl) tl.textContent = `${String(state.hour).padStart(2, "0")}:00 IST`;
+      await loadWards();
+    });
+    hs.dataset.bound = "true";
+  }
+}
+
 function stopAutomaticGPS() {
   if (state.gpsWatchId !== null) {
     navigator.geolocation.clearWatch(state.gpsWatchId);
     state.gpsWatchId = null;
   }
-  if (state.gpsRetryTimer) {
-    clearTimeout(state.gpsRetryTimer);
-    state.gpsRetryTimer = null;
-  }
+  if (state.gpsRetryTimer) { clearTimeout(state.gpsRetryTimer); state.gpsRetryTimer = null; }
 }
 
 function startAutomaticGPS() {
-
-  if (!navigator.geolocation) {
-    return;
-  }
-
-  /*
-   * watchPosition keeps monitoring the location.
-   *
-   * If GPS/location becomes available later,
-   * handleUserLocation() automatically runs.
-   */
-  state.gpsWatchId =
-    navigator.geolocation.watchPosition(
-      handleUserLocation,
-      handleLocationError,
-      {
-        enableHighAccuracy: true,
-        maximumAge: 30000,
-        timeout: 15000
-      }
-    );
+  if (!navigator.geolocation) return;
+  state.gpsWatchId = navigator.geolocation.watchPosition(handleUserLocation, handleLocationError, { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 });
 }
+
 function handleLocationError(error) {
-
-  console.log(
-    "GPS status:",
-    error.code,
-    error.message
-  );
-
-  /*
-   * Do NOT keep showing annoying alerts.
-   */
-
+  console.log("GPS status:", error.code, error.message);
   if (error.code === 1) {
-    // Permission denied
-    showGpsStatus(
-      "Location permission denied. You can enable it later.",
-      "warning"
-    );
+    showGpsStatus("Location permission denied. You can enable it later.", "warning");
   }
-
-  if (
-    error.code === 2 ||
-    error.code === 3
-  ) {
-    /*
-     * Location unavailable / timeout.
-     *
-     * Retry automatically.
-     */
+  if (error.code === 2 || error.code === 3) {
     if (!state.gpsRetryTimer) {
-
-      state.gpsRetryTimer =
-        setTimeout(() => {
-
-          state.gpsRetryTimer = null;
-
-          locateUser();
-
-        }, 10000);
+      state.gpsRetryTimer = setTimeout(() => { state.gpsRetryTimer = null; locateUser(); }, 10000);
     }
   }
 }
+
 function showGpsStatus(message, type = "info") {
-
-  const toast =
-    document.querySelector("#toast");
-
+  const toast = document.querySelector("#toast");
   if (!toast) return;
-
-  toast.innerHTML = `
-    <div class="gps-status ${type}">
-      ${message}
-    </div>
-  `;
-
+  const colors = { info: "rgba(66, 217, 255, 0.45)", success: "rgba(0, 255, 150, 0.55)", warning: "rgba(255, 180, 0, 0.55)", error: "rgba(255, 70, 70, 0.55)" };
+  const dots = { info: "#00d9ff", success: "#00ff96", warning: "#ffb400", error: "#ff4646" };
+  toast.innerHTML = `<div class="toast-message ${type}" style="border-color: ${colors[type]}"><span class="toast-dot" style="background: ${dots[type]}"></span>${message}</div>`;
   toast.classList.add("show");
-
-  setTimeout(() => {
-    toast.classList.remove("show");
-  }, 5000);
-}
-document.querySelector("#simulate").addEventListener("click", async () => {
-  const simulateButton = document.querySelector("#simulate");
-  if (!simulateButton) return;
-
-  // Prevent double-firing: disable button during simulation
-  simulateButton.disabled = true;
-
-  state.currentView = "map";
-  state.heatwaveSimulation = true;
-
-  const hourSlider = document.querySelector("#hour");
-  const timeLabel = document.querySelector("#timeLabel");
-
-  const currentHour = new Date().getHours();
-
-  for (let hour = 0; hour <= currentHour; hour++) {
-    console.log("🔥 SIMULATING HOUR:", hour);
-
-    state.hour = hour;
-
-    if (hourSlider) {
-      hourSlider.value = hour;
-    }
-
-    if (timeLabel) {
-      timeLabel.textContent =
-        `${String(hour).padStart(2, "0")}:00 IST · 🔥 SIMULATION`;
-    }
-
-    // Get ward data for this hour
-    const response = await fetch(`/api/wards?hour=${hour}`);
-    state.wards = await response.json();
-
-    // Update the map
-    render();
-
-    // Pause so the change is visible
-    await new Promise(resolve => setTimeout(resolve, 1000));
-  }
-
-  // Reset simulation flag after completion
-  state.heatwaveSimulation = false;
-  if (timeLabel) {
-    timeLabel.textContent = `${String(state.hour).padStart(2, "0")}:00 IST`;
-  }
-
-  console.log("🔥 SIMULATION FINISHED");
-
-  // Re-enable button
-  simulateButton.disabled = false;
-});
-
-const exportButton = document.querySelector("#export");
-
-if (exportButton) {
-  exportButton.addEventListener("click", () => {
-    window.open(`/api/export/geojson?hour=${state.hour}`, "_blank");
-  });
+  setTimeout(() => { toast.classList.remove("show"); }, 5000);
 }
 
-// Weather poll — update data without forcing full re-render unless on dashboard
 state._weatherPollTimer = setInterval(async () => {
   await loadLiveWeather();
-  // Only trigger full re-render + GPS when actually on dashboard view
   if (state.currentView === "dashboard" && !state._gpsStarted) {
     state._gpsStarted = true;
     startAutomaticGPS();
@@ -3023,18 +1430,8 @@ state._weatherPollTimer = setInterval(async () => {
 async function initialiseApp() {
   await loadLiveWeather();
   await loadWards();
-  // Clock timer lives in state for proper cleanup on view switch
   state._mapClockTimer = setInterval(updateMapLiveClock, 1000);
 }
 initialiseApp()
-  .then(() => {
-    console.log("ThermaEngine: app initialization complete.");
-    // Clock will run immediately via setInterval; don't double-start GPS here
-  })
-  .catch((error) => {
-    console.error(
-      "ThermaEngine: app initialization failed:",
-      error
-    );
-  });
-
+  .then(() => { console.log("ThermaEngine: app initialization complete."); })
+  .catch((error) => { console.error("ThermaEngine: app initialization failed:", error); });
