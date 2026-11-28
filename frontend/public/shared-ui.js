@@ -3,7 +3,7 @@
  * Used by both landing.js (public) and app.js (dashboard)
  */
 
-const coolingZones = [
+export const coolingZones = [
   {
     name: "Wazirpur Community Cooling Hall",
     type: "Cooling Centre",

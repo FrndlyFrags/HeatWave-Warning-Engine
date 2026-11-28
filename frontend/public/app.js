@@ -14,8 +14,10 @@ const state = {
   selectedWardId: "DEL-MCD-064",
   hour: 14,
   currentView: "map",
+  mapMode: "2d", // '2d' | '3d'
   heatwaveSimulation: false,
   leafletMap: null,
+  maplibreMap: null,
   userMarker: null,
 
   // Live weather
@@ -89,17 +91,18 @@ function updateMapLiveClock() {
 }
 
 function mapView() {
+  const is3d = state.mapMode === "3d";
   return `
     <div class="panel map-panel panel-full">
       <div class="panel-header">
         <div class="panel-title-row">
-          <span class="panel-eyebrow">LIVE OPENSTREETMAP · DELHI NCR</span>
+          <span class="panel-eyebrow">${is3d ? "MAPLIBRE GL · DELHI NCR" : "LIVE OPENSTREETMAP · DELHI NCR"}</span>
           <h2 class="panel-title">Heat Risk Intelligence Map</h2>
           <p class="panel-subtitle">Ward-level thermal stress, population exposure and cooling infrastructure</p>
         </div>
         <div class="map-switch">
-          <button id="map2dBtn" class="map-switch-btn active" type="button">2D MAP</button>
-          <button id="toggle3d" class="map-switch-btn" type="button">3D MAP</button>
+          <button id="map2dBtn" class="map-switch-btn ${!is3d ? "active" : ""}" type="button">2D MAP</button>
+          <button id="toggle3d" class="map-switch-btn ${is3d ? "active" : ""}" type="button">3D MAP</button>
         </div>
       </div>
       <div class="panel-body" style="padding:0;">
@@ -140,7 +143,7 @@ function mapView() {
 function liveWeatherPanel() {
   if (state.weatherLoading) {
     return `
-      <section class="panel panel-3">
+      <section class="panel panel-full">
         <div class="panel-header">
           <div class="panel-title-row">
             <span class="panel-eyebrow">LIVE WEATHER · DELHI</span>
@@ -153,7 +156,7 @@ function liveWeatherPanel() {
 
   if (state.weatherError || !state.weather) {
     return `
-      <section class="panel panel-3">
+      <section class="panel panel-full">
         <div class="panel-header">
           <div class="panel-title-row">
             <span class="panel-eyebrow">LIVE WEATHER · DELHI</span>
@@ -168,7 +171,7 @@ function liveWeatherPanel() {
   const weather = state.weather.current;
 
   return `
-    <section class="panel panel-3 live-weather">
+    <section class="panel panel-full live-weather">
       <div class="panel-header">
         <div class="panel-title-row">
           <span class="panel-eyebrow">LIVE WEATHER · DELHI</span>
@@ -606,6 +609,10 @@ function adminLoginView() {
           <button id="adminLoginBtn" type="button">AUTHENTICATE</button>
           <div id="adminAuthError"></div>
         </form>
+        <div style="margin-top: var(--space-lg); padding-top: var(--space-lg); border-top: 1px solid var(--border-color);">
+          <p style="font-size: var(--text-sm); color: var(--text-muted); margin-bottom: var(--space-md);">Demo credentials: <code style="background: var(--color-paper-2); padding: 2px 6px; border-radius: 4px;">AMAN</code> / <code style="background: var(--color-paper-2); padding: 2px 6px; border-radius: 4px;">123456</code></p>
+          <button id="demoAccessBtn" class="btn btn--ghost" style="width: 100%;" type="button">Demo Access (Auto-login)</button>
+        </div>
         <div class="admin-auth-note">
           <span aria-hidden="true">🔒</span> Restricted Government Control Centre
         </div>
@@ -794,10 +801,25 @@ function governmentControlCentre() {
 }
 
 function initialiseRealMap() {
+  // Clean up existing maps
   if (state.leafletMap) {
     state.leafletMap.remove();
+    state.leafletMap = null;
+  }
+  if (state.maplibreMap) {
+    state.maplibreMap.remove();
+    state.maplibreMap = null;
   }
 
+  const container = document.getElementById("realMap");
+  if (!container) return;
+
+  if (state.mapMode === "3d") {
+    initialise3DMap();
+    return;
+  }
+
+  // 2D Map (Leaflet)
   state.leafletMap = L.map("realMap", {
     zoomControl: true
   }).setView([28.6139, 77.209], 11);
@@ -883,6 +905,131 @@ function initialiseRealMap() {
       state.userLocation.lat,
       state.userLocation.lng
     );
+  }
+}
+
+function initialise3DMap() {
+  const container = document.getElementById("realMap");
+  if (!container) return;
+
+  // Load maplibre-gl dynamically
+  if (typeof maplibregl === "undefined") {
+    // Inject maplibre-gl CSS if not present
+    if (!document.querySelector('link[href*="maplibre-gl"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css";
+      document.head.appendChild(link);
+    }
+
+    // Load maplibre-gl JS
+    const script = document.createElement("script");
+    script.src = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
+    script.onload = () => {
+      create3DMap();
+    };
+    document.head.appendChild(script);
+  } else {
+    create3DMap();
+  }
+
+  function create3DMap() {
+    state.maplibreMap = new maplibregl.Map({
+      container: "realMap",
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      center: [77.209, 28.6139],
+      zoom: 10.5,
+      pitch: 55,
+      bearing: -15
+    });
+
+    state.maplibreMap.addControl(
+      new maplibregl.NavigationControl(),
+      "top-right"
+    );
+
+    // Add ward circles as a GeoJSON source
+    const wardFeatures = state.wards.map((ward) => {
+      const a = ward.assessment;
+      let color = a.tier.color;
+      if (state.heatwaveSimulation) {
+        const simulatedHTSI = Math.min(100, Math.round(a.htsi + 25));
+        if (simulatedHTSI >= 85) color = "#ff1744";
+        else if (simulatedHTSI >= 65) color = "#ff6d00";
+        else color = "#ffc107";
+      }
+      return {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [ward.lng, ward.lat] },
+        properties: {
+          name: ward.name,
+          htsi: a.htsi,
+          wbgt: a.metrics.wbgt,
+          label: a.tier.label,
+          color: color
+        }
+      };
+    });
+
+    state.maplibreMap.on("load", () => {
+      state.maplibreMap.addSource("wards", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: wardFeatures }
+      });
+
+      state.maplibreMap.addLayer({
+        id: "ward-circles",
+        type: "circle",
+        source: "wards",
+        paint: {
+          "circle-radius": 10,
+          "circle-color": ["get", "color"],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff"
+        }
+      });
+
+      // Add cooling centres
+      const coolingFeatures = coolingZones.map((zone) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [zone.lng, zone.lat] },
+        properties: { name: zone.name, type: zone.type }
+      }));
+
+      state.maplibreMap.addSource("cooling", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: coolingFeatures }
+      });
+
+      state.maplibreMap.addLayer({
+        id: "cooling-markers",
+        type: "symbol",
+        source: "cooling",
+        layout: {
+          "icon-image": "hospital",
+          "icon-size": 0.8,
+          "icon-allow-overlap": true
+        }
+      });
+
+      // Add click handler for wards
+      state.maplibreMap.on("click", "ward-circles", (e) => {
+        const wardId = state.wards.find(w => w.name === e.features[0].properties.name)?.id;
+        if (wardId) {
+          state.selectedWardId = wardId;
+          const ws = getWardSelect();
+          if (ws) ws.value = wardId;
+          render();
+        }
+      });
+
+      state.maplibreMap.on("mouseenter", "ward-circles", () => {
+        state.maplibreMap.getCanvas().style.cursor = "pointer";
+      });
+      state.maplibreMap.on("mouseleave", "ward-circles", () => {
+        state.maplibreMap.getCanvas().style.cursor = "";
+      });
+    });
   }
 }
 
@@ -1014,6 +1161,16 @@ function bindEvents() {
       render();
     });
   });
+
+  /* Click sidebar brand/logo → landing page */
+  const brand = document.querySelector(".sidebar-brand");
+  if (brand && !brand.dataset.bound) {
+    brand.style.cursor = "pointer";
+    brand.addEventListener("click", () => {
+      window.location.href = "/";
+    });
+    brand.dataset.bound = "true";
+  }
 
   if (!_adminLogoutBound) {
     const logout = document.querySelector("#adminLogoutBtn");
@@ -1188,6 +1345,34 @@ function bindEvents() {
       }
     };
   }
+
+  const demoAccessBtn = document.querySelector("#demoAccessBtn");
+  if (demoAccessBtn) {
+    demoAccessBtn.onclick = async () => {
+      const idInput = document.querySelector("#adminId");
+      const pwInput = document.querySelector("#adminPassword");
+      if (idInput) idInput.value = "AMAN";
+      if (pwInput) pwInput.value = "123456";
+      // Auto-submit
+      try {
+        const response = await fetch("/api/auth/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: "AMAN", password: "123456" })
+        });
+        const data = await response.json();
+        if (data.ok && data.token) {
+          adminAuthorized = true;
+          adminToken = data.token;
+          console.log("🔐 DEMO ACCESS GRANTED");
+          state.currentView = "admin";
+          render();
+        }
+      } catch (err) {
+        console.error("Demo auth error:", err);
+      }
+    };
+  }
 }
 
 function setActiveTab() {
@@ -1298,12 +1483,21 @@ function render() {
   const map3dBtn = document.querySelector("#toggle3d");
   if (map2dBtn) {
     map2dBtn.addEventListener("click", () => {
-      if (window.heatwave3DMap) { window.heatwave3DMap.remove(); window.heatwave3DMap = null; }
+      state.mapMode = "2d";
       initialiseRealMap();
+      // Update button states
+      map2dBtn.classList.add("active");
+      map3dBtn.classList.remove("active");
     });
   }
   if (map3dBtn) {
-    map3dBtn.addEventListener("click", () => { open3DMap(); });
+    map3dBtn.addEventListener("click", () => {
+      state.mapMode = "3d";
+      initialiseRealMap();
+      // Update button states
+      map3dBtn.classList.add("active");
+      map2dBtn.classList.remove("active");
+    });
   }
 }
 
