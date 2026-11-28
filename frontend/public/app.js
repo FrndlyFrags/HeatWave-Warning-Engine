@@ -1156,7 +1156,6 @@ function bindEvents() {
       event.preventDefault();
       const view = link.dataset.view;
       if (!view) return;
-      if (view === "admin" && !adminAuthorized) return;
       state.currentView = view;
       render();
     });
@@ -1419,7 +1418,7 @@ function dashboardLayout(viewHtml) {
           <a class="nav-item ${state.currentView === 'dashboard' ? 'active' : ''}" href="#" data-view="dashboard" role="menuitem"><span aria-hidden="true">📊</span> Situation Dashboard</a>
           <a class="nav-item ${state.currentView === 'logic' ? 'active' : ''}" href="#" data-view="logic" role="menuitem"><span aria-hidden="true">⚙</span> Risk Logic</a>
           <a class="nav-item ${state.currentView === 'resources' ? 'active' : ''}" href="#" data-view="resources" role="menuitem"><span aria-hidden="true">❄</span> Cooling Resources</a>
-          <a class="nav-item ${state.currentView === 'admin' ? 'active' : ''}" href="#" data-view="admin" role="menuitem" ${!adminAuthorized ? 'aria-disabled="true" style="opacity:0.4;pointer-events:none"' : ''}><span aria-hidden="true">🔐</span> Command Centre</a>
+          <a class="nav-item ${state.currentView === 'admin' ? 'active' : ''}" href="#" data-view="admin" role="menuitem"><span aria-hidden="true">🔐</span> Command Centre</a>
         </nav>
         <div class="sidebar-footer">
           <div class="sidebar-footer-label">LAST UPDATE</div>
@@ -1549,7 +1548,7 @@ async function loadWards() {
     ws.innerHTML = state.wards.map((ward) => `<option value="${ward.id}">${ward.name}</option>`).join("");
     ws.value = state.selectedWardId;
   }
-  render();
+  window.render && window.render();
 }
 
 function bindWardSelect() {
@@ -1620,6 +1619,9 @@ state._weatherPollTimer = setInterval(async () => {
     stopAutomaticGPS();
   }
 }, 60 * 1000);
+
+// Expose render globally for external access (e.g., 3D map click handlers)
+window.render = render;
 
 async function initialiseApp() {
   await loadLiveWeather();
