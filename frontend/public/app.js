@@ -1,8 +1,6 @@
 console.log("🔥 THERMADElHI APP.JS LOADED 🔥");
 import {
   coolingZones,
-  distanceInKm,
-  nearestCoolingZone,
   nearestWard,
   riskBadge,
   wardDossier,
@@ -19,15 +17,12 @@ const state = {
   leafletMap: null,
   maplibreMap: null,
   userMarker: null,
+  userLocation: null,
 
   // Live weather
   weather: null,
   weatherLoading: false,
   weatherError: null,
-  userLocation: null,
-  gpsWatchId: null,
-  gpsRetryTimer: null,
-  lastRiskAlertWard: null,
 
   // Timers — tracked for cleanup
   _mapClockTimer: null,
@@ -891,17 +886,6 @@ function initialiseRealMap() {
       <button onclick="window.focusCoolingZone('${zone.wardId}')">Show ward risk</button>
     `);
   });
-
-  if (state.userLocation) {
-    const closestWard = nearestWard(
-      state.userLocation.lat,
-      state.userLocation.lng
-    );
-    const closestZone = nearestCoolingZone(
-      state.userLocation.lat,
-      state.userLocation.lng
-    );
-  }
 }
 
 function initialise3DMap() {
@@ -1029,75 +1013,6 @@ function initialise3DMap() {
   }
 }
 
-function locateUser() {
-  if (!navigator.geolocation) {
-    showGpsStatus("GPS is not supported by this browser.", "error");
-    return;
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    handleUserLocation,
-    handleLocationError,
-    {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 30000
-    }
-  );
-}
-
-function handleUserLocation(position) {
-  const lat = position.coords.latitude;
-  const lng = position.coords.longitude;
-
-  state.userLocation = {
-    lat,
-    lng,
-    accuracy: position.coords.accuracy,
-    timestamp: Date.now()
-  };
-
-  const closestWard = nearestWard(lat, lng);
-  const closestZone = nearestCoolingZone(lat, lng);
-
-  if (!closestWard) return;
-
-  state.selectedWardId = closestWard.id;
-
-  const wardSelectElement = document.querySelector("#wardSelect");
-  if (wardSelectElement) {
-    wardSelectElement.value = closestWard.id;
-  }
-
-  if (state.leafletMap && window.L) {
-    if (state.userMarker) {
-      state.leafletMap.removeLayer(state.userMarker);
-    }
-    state.userMarker = L.circleMarker([lat, lng], {
-      radius: 8,
-      color: "#42d9ff",
-      fillColor: "#42d9ff",
-      fillOpacity: 0.9,
-      weight: 3
-    })
-      .addTo(state.leafletMap)
-      .bindPopup(`
-        <b>📍 YOUR LOCATION</b><br>
-        ${closestWard.name}<br>
-        GPS accuracy: ±${Math.round(position.coords.accuracy)} m
-      `);
-    state.leafletMap.setView([lat, lng], 13);
-  }
-
-  state.selectedWardId = closestWard.id;
-  if (wardSelect) {
-    wardSelect.value = closestWard.id;
-  }
-  if (state.currentView === "map") {
-    render();
-  }
-}
-
 function bindEvents() {
   document.querySelectorAll(".sidebar-nav .nav-item").forEach((link) => {
     link.addEventListener("click", (event) => {
@@ -1150,11 +1065,6 @@ function bindEvents() {
       render();
     });
   });
-
-  const locateButton = document.querySelector("#locateMe");
-  if (locateButton) {
-    locateButton.addEventListener("click", locateUser);
-  }
 
   const thermaAIButton = document.querySelector("#thermaAIButton");
   const thermaAIChat = document.querySelector("#thermaAIChat");
@@ -1358,6 +1268,7 @@ function dashboardLayout(viewHtml) {
               <div id="headerLiveTime" class="header-clock-time">--:--:--</div>
             </div>
             <button id="simulate" class="btn btn--ghost" title="Heatwave simulation" style="min-height: 40px; padding: 0 var(--space-md);">🔥</button>
+            <button id="locateMe" class="btn btn--ghost" title="Locate me" style="min-height: 40px; padding: 0 var(--space-md);">📍</button>
             <button id="export" class="btn btn--ghost" title="Export GeoJSON" style="min-height: 40px; padding: 0 var(--space-md);">⬇</button>
             <button id="thermaAIButton" class="btn btn--primary" style="min-height: 40px; padding: 0 var(--space-md);">🤖 ThermaAI</button>
           </div>
@@ -1396,7 +1307,6 @@ function render() {
     initialiseRealMap();
   } else {
     if (state._mapClockTimer) { clearInterval(state._mapClockTimer); state._mapClockTimer = null; }
-    stopAutomaticGPS();
   }
 
   const map2dBtn = document.querySelector("#map2dBtn");
@@ -1429,6 +1339,27 @@ function render() {
       simulateBtn.textContent = "🔥";
     });
     simulateBtn.dataset.bound = "true";
+  }
+
+  const locateBtn = document.querySelector("#locateMe");
+  if (locateBtn && !locateBtn.dataset.bound) {
+    locateBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          const closest = nearestWard(state.wards, pos.coords.latitude, pos.coords.longitude);
+          if (closest) {
+            state.selectedWardId = closest.id;
+            const ws = getWardSelect();
+            if (ws) ws.value = closest.id;
+            render();
+          }
+        },
+        () => {}
+      );
+    });
+    locateBtn.dataset.bound = "true";
   }
 
   const exportBtn = document.querySelector("#export");
@@ -1543,36 +1474,6 @@ function bindHourSlider() {
     });
     hs.dataset.bound = "true";
   }
-}
-
-function stopAutomaticGPS() {
-  if (state.gpsWatchId !== null) {
-    navigator.geolocation.clearWatch(state.gpsWatchId);
-    state.gpsWatchId = null;
-  }
-  if (state.gpsRetryTimer) { clearTimeout(state.gpsRetryTimer); state.gpsRetryTimer = null; }
-}
-
-function handleLocationError(error) {
-  console.log("GPS status:", error.code, error.message);
-  if (error.code === 1) {
-    showGpsStatus("Location permission denied. You can enable it later.", "warning");
-  }
-  if (error.code === 2 || error.code === 3) {
-    if (!state.gpsRetryTimer) {
-      state.gpsRetryTimer = setTimeout(() => { state.gpsRetryTimer = null; locateUser(); }, 10000);
-    }
-  }
-}
-
-function showGpsStatus(message, type = "info") {
-  const toast = document.querySelector("#toast");
-  if (!toast) return;
-  const colors = { info: "rgba(66, 217, 255, 0.45)", success: "rgba(0, 255, 150, 0.55)", warning: "rgba(255, 180, 0, 0.55)", error: "rgba(255, 70, 70, 0.55)" };
-  const dots = { info: "#00d9ff", success: "#00ff96", warning: "#ffb400", error: "#ff4646" };
-  toast.innerHTML = `<div class="toast-message ${type}" style="border-color: ${colors[type]}"><span class="toast-dot" style="background: ${dots[type]}"></span>${message}</div>`;
-  toast.classList.add("show");
-  setTimeout(() => { toast.classList.remove("show"); }, 5000);
 }
 
 state._weatherPollTimer = setInterval(loadLiveWeather, 60 * 1000);

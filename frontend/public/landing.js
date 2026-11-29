@@ -18,8 +18,6 @@ const state = {
   weatherLoading: false,
   weatherError: null,
   userLocation: null,
-  gpsWatchId: null,
-  gpsRetryTimer: null,
   _weatherPollTimer: null
 };
 
@@ -33,6 +31,46 @@ function selectedWard() {
   return [...state.wards].sort((a, b) =>
     (b.assessment?.htsi || 0) - (a.assessment?.htsi || 0)
   )[0];
+}
+
+function locateUser() {
+  if (!navigator.geolocation) {
+    showToast('GPS is not supported by this browser.', 'error');
+    return;
+  }
+
+  showToast('Requesting location...', 'info');
+
+  navigator.geolocation.getCurrentPosition(
+    handleUserLocation,
+    handleLocationError,
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 30000
+    }
+  );
+}
+
+function handleUserLocation(position) {
+  state.userLocation = {
+    lat: position.coords.latitude,
+    lng: position.coords.longitude,
+    accuracy: position.coords.accuracy,
+    timestamp: Date.now()
+  };
+
+  const closestWard = nearestWard(state.wards, state.userLocation.lat, state.userLocation.lng);
+  showToast(`Location found: ${closestWard?.name || 'Delhi NCR'}`, 'success');
+  renderAll();
+}
+
+function handleLocationError(error) {
+  if (error.code === 1) {
+    showToast('Location permission denied. Enable it in browser settings to find the nearest cooling centre.', 'warning');
+  } else {
+    showToast('Location unavailable. Please try again.', 'error');
+  }
 }
 
 function renderHeroReadout(ward, weather) {
@@ -302,53 +340,6 @@ function renderAll() {
   renderCoolingCentre(ward, state.weather);
 }
 
-function locateUser() {
-  if (!navigator.geolocation) {
-    showToast('GPS is not supported by this browser.', 'error');
-    return;
-  }
-
-  showToast('Requesting location...', 'info');
-
-  navigator.geolocation.getCurrentPosition(
-    handleUserLocation,
-    handleLocationError,
-    {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 30000
-    }
-  );
-}
-
-function handleUserLocation(position) {
-  const lat = position.coords.latitude;
-  const lng = position.coords.longitude;
-
-  state.userLocation = {
-    lat,
-    lng,
-    accuracy: position.coords.accuracy,
-    timestamp: Date.now()
-  };
-
-  const closestWard = nearestWard(state.wards, lat, lng);
-  const closestZone = nearestCoolingZone(lat, lng);
-
-  showToast(`Location found: ${closestWard?.name || 'Delhi NCR'}`, 'success');
-  renderAll();
-}
-
-function handleLocationError(error) {
-  console.log('GPS error:', error.code, error.message);
-
-  if (error.code === 1) {
-    showToast('Location permission denied. Enable in browser settings to find nearest cooling centre.', 'warning');
-  } else if (error.code === 2 || error.code === 3) {
-    showToast('Location unavailable. Please try again.', 'error');
-  }
-}
-
 function showToast(message, type = 'info') {
   const toast = document.querySelector('#toast');
   if (!toast) return;
@@ -384,11 +375,19 @@ function showToast(message, type = 'info') {
 async function init() {
   await fetchWards();
   await fetchWeather();
-  bindLocationBanner();
   renderAll();
 
   // Start weather polling (60s)
   state._weatherPollTimer = setInterval(fetchWeather, 60 * 1000);
+
+  // Ask for location permission on visit
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      handleUserLocation,
+      handleLocationError,
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
 }
 
 init();
