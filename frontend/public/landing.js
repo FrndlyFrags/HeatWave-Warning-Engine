@@ -337,27 +337,6 @@ function handleUserLocation(position) {
 
   showToast(`Location found: ${closestWard?.name || 'Delhi NCR'}`, 'success');
   renderAll();
-
-  // Check for nearby heat risk
-  if (closestWard && closestWard.assessment) {
-    checkNearbyHeatRisk(lat, lng, closestWard, closestZone);
-  }
-}
-
-function checkNearbyHeatRisk(lat, lng, ward, zone) {
-  if (!ward || !ward.assessment) return;
-
-  const distance = distanceInKm(lat, lng, ward.lat, ward.lng);
-  const riskLevel = Number(ward.assessment.tier?.level || 0);
-  const VERY_CLOSE_KM = 1.5;
-
-  const isHighRisk = riskLevel >= 3;
-  const isVeryClose = distance <= VERY_CLOSE_KM;
-
-  if (!isHighRisk || !isVeryClose) return;
-
-  const message = `${ward.name} is ${distance.toFixed(1)} km away. ${ward.assessment.tier.label} heat risk detected.`;
-  showToast(`⚠️ ${message}`, 'warning');
 }
 
 function handleLocationError(error) {
@@ -405,19 +384,11 @@ function showToast(message, type = 'info') {
 async function init() {
   await fetchWards();
   await fetchWeather();
+  bindLocationBanner();
   renderAll();
 
   // Start weather polling (60s)
   state._weatherPollTimer = setInterval(fetchWeather, 60 * 1000);
-
-  // Initial GPS attempt (silent)
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      handleUserLocation,
-      () => {}, // Silent fail
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
-  }
 }
 
 init();

@@ -1089,60 +1089,12 @@ function handleUserLocation(position) {
     state.leafletMap.setView([lat, lng], 13);
   }
 
-  checkNearbyHeatRisk(lat, lng, closestWard, closestZone);
-
   state.selectedWardId = closestWard.id;
   if (wardSelect) {
     wardSelect.value = closestWard.id;
   }
   if (state.currentView === "map") {
     render();
-  }
-}
-
-function checkNearbyHeatRisk(lat, lng, ward, zone) {
-  if (!ward || !ward.assessment) return;
-
-  const distance = distanceInKm(lat, lng, ward.lat, ward.lng);
-  const riskLevel = Number(ward.assessment.tier?.level || 0);
-  const VERY_CLOSE_KM = 1.5;
-  const isHighRisk = riskLevel >= 3;
-  const isVeryClose = distance <= VERY_CLOSE_KM;
-
-  if (!isHighRisk || !isVeryClose) return;
-
-  if (state.lastRiskAlertWard === ward.id) return;
-  state.lastRiskAlertWard = ward.id;
-
-  const message = `${ward.name} is ${distance.toFixed(1)} km away. ${ward.assessment.tier.label} heat risk detected.`;
-  showNearbyHeatAlert(ward, distance, message);
-}
-
-function showNearbyHeatAlert(ward, distance, message) {
-  const toast = document.querySelector("#toast");
-  if (toast) {
-    toast.innerHTML = `
-      <div class="gps-risk-alert">
-        <div class="gps-risk-title">🚨 HEAT RISK ALERT</div>
-        <div class="gps-risk-ward">${ward.name}</div>
-        <div class="gps-risk-meta">${ward.assessment.tier.label} · ${distance.toFixed(1)} km from you</div>
-        <div class="gps-risk-action">Move toward a cooling centre and avoid prolonged outdoor exposure.</div>
-      </div>
-    `;
-    toast.classList.add("show");
-    setTimeout(() => { toast.classList.remove("show"); }, 10000);
-  }
-
-  if ("Notification" in window) {
-    if (Notification.permission === "granted") {
-      new Notification("ThermaEngine · Nearby Heat Risk", { body: message, icon: "/favicon.ico" });
-    } else if (Notification.permission === "default") {
-      Notification.requestPermission().then((permission) => {
-        if (permission === "granted") {
-          new Notification("ThermaEngine · Nearby Heat Risk", { body: message });
-        }
-      }).catch(() => {});
-    }
   }
 }
 
@@ -1601,11 +1553,6 @@ function stopAutomaticGPS() {
   if (state.gpsRetryTimer) { clearTimeout(state.gpsRetryTimer); state.gpsRetryTimer = null; }
 }
 
-function startAutomaticGPS() {
-  if (!navigator.geolocation) return;
-  state.gpsWatchId = navigator.geolocation.watchPosition(handleUserLocation, handleLocationError, { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 });
-}
-
 function handleLocationError(error) {
   console.log("GPS status:", error.code, error.message);
   if (error.code === 1) {
@@ -1628,15 +1575,7 @@ function showGpsStatus(message, type = "info") {
   setTimeout(() => { toast.classList.remove("show"); }, 5000);
 }
 
-state._weatherPollTimer = setInterval(async () => {
-  await loadLiveWeather();
-  if (state.currentView === "dashboard" && !state._gpsStarted) {
-    state._gpsStarted = true;
-    startAutomaticGPS();
-  } else if (state.currentView !== "dashboard") {
-    stopAutomaticGPS();
-  }
-}, 60 * 1000);
+state._weatherPollTimer = setInterval(loadLiveWeather, 60 * 1000);
 
 // Expose render globally for external access (e.g., 3D map click handlers)
 window.render = render;
