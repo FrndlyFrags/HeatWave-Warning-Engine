@@ -1344,7 +1344,10 @@ function render() {
   const locateBtn = document.querySelector("#locateMe");
   if (locateBtn && !locateBtn.dataset.bound) {
     locateBtn.addEventListener("click", () => {
-      if (!navigator.geolocation) return;
+      if (!navigator.geolocation) {
+        showToast("Location is unavailable — it only works over HTTPS or localhost.", "error");
+        return;
+      }
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           state.userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -1355,8 +1358,16 @@ function render() {
             if (ws) ws.value = closest.id;
             render();
           }
+          showToast(`📍 Location found · Nearest ward: ${closest?.name || "Delhi NCR"}`, "success");
         },
-        () => {}
+        (err) => {
+          if (err.code === 1) {
+            showToast("🔒 Location is BLOCKED for this site. Click the lock icon in the address bar → Site settings → Location → Allow, then reload.", "error");
+          } else {
+            showToast("GPS unavailable. Check device location settings and try again.", "error");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
       );
     });
     locateBtn.dataset.bound = "true";
@@ -1475,6 +1486,24 @@ function bindHourSlider() {
     hs.dataset.bound = "true";
   }
 }
+
+function showToast(message, type = "info") {
+  const toast = document.querySelector("#toast");
+  if (!toast) return;
+  const colors = { info: "rgba(66, 217, 255, 0.45)", success: "rgba(0, 255, 150, 0.55)", warning: "rgba(255, 180, 0, 0.55)", error: "rgba(255, 70, 70, 0.55)" };
+  const dots = { info: "#00d9ff", success: "#00ff96", warning: "#ffb400", error: "#ff4646" };
+  toast.innerHTML = `<div class="gps-status ${type}" style="border-color: ${colors[type]}"><span class="gps-status-dot" style="background: ${dots[type]}"></span>${message}</div>`;
+  toast.classList.add("show");
+
+  if (state._toastTimer) clearTimeout(state._toastTimer);
+  state._toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+    state._toastTimer = null;
+  }, 6000);
+}
+
+// Backwards-compatible alias
+const showGpsStatus = showToast;
 
 state._weatherPollTimer = setInterval(loadLiveWeather, 60 * 1000);
 

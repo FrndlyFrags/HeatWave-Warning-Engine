@@ -35,7 +35,7 @@ function selectedWard() {
 
 function locateUser() {
   if (!navigator.geolocation) {
-    showToast('GPS is not supported by this browser.', 'error');
+    showToast('Location is unavailable — it only works over HTTPS or localhost. Check how you opened the site.', 'error');
     return;
   }
 
@@ -61,15 +61,17 @@ function handleUserLocation(position) {
   };
 
   const closestWard = nearestWard(state.wards, state.userLocation.lat, state.userLocation.lng);
-  showToast(`Location found: ${closestWard?.name || 'Delhi NCR'}`, 'success');
+  showToast(`📍 Location found · Nearest ward: ${closestWard?.name || 'Delhi NCR'}`, 'success');
   renderAll();
 }
 
 function handleLocationError(error) {
   if (error.code === 1) {
-    showToast('Location permission denied. Enable it in browser settings to find the nearest cooling centre.', 'warning');
+    showToast('🔒 Location is BLOCKED for this site. Click the lock/icon in the address bar → Site settings → Location → Allow, then reload.', 'error');
+  } else if (error.code === 2) {
+    showToast('GPS position unknown. Check your device location/GPS and try again.', 'error');
   } else {
-    showToast('Location unavailable. Please try again.', 'error');
+    showToast('Location request timed out. Try again.', 'error');
   }
 }
 
@@ -367,9 +369,11 @@ function showToast(message, type = 'info') {
 
   toast.classList.add('show');
 
-  setTimeout(() => {
+  if (state._toastTimer) clearTimeout(state._toastTimer);
+  state._toastTimer = setTimeout(() => {
     toast.classList.remove('show');
-  }, 5000);
+    state._toastTimer = null;
+  }, 6000);
 }
 
 async function init() {
