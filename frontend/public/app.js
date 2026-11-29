@@ -609,10 +609,6 @@ function adminLoginView() {
           <button id="adminLoginBtn" type="button">AUTHENTICATE</button>
           <div id="adminAuthError"></div>
         </form>
-        <div style="margin-top: var(--space-lg); padding-top: var(--space-lg); border-top: 1px solid var(--border-color);">
-          <p style="font-size: var(--text-sm); color: var(--text-muted); margin-bottom: var(--space-md);">Demo credentials: <code style="background: var(--color-paper-2); padding: 2px 6px; border-radius: 4px;">AMAN</code> / <code style="background: var(--color-paper-2); padding: 2px 6px; border-radius: 4px;">123456</code></p>
-          <button id="demoAccessBtn" class="btn btn--ghost" style="width: 100%;" type="button">Demo Access (Auto-login)</button>
-        </div>
         <div class="admin-auth-note">
           <span aria-hidden="true">🔒</span> Restricted Government Control Centre
         </div>
@@ -1345,33 +1341,6 @@ function bindEvents() {
     };
   }
 
-  const demoAccessBtn = document.querySelector("#demoAccessBtn");
-  if (demoAccessBtn) {
-    demoAccessBtn.onclick = async () => {
-      const idInput = document.querySelector("#adminId");
-      const pwInput = document.querySelector("#adminPassword");
-      if (idInput) idInput.value = "AMAN";
-      if (pwInput) pwInput.value = "123456";
-      // Auto-submit
-      try {
-        const response = await fetch("/api/auth/admin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: "AMAN", password: "123456" })
-        });
-        const data = await response.json();
-        if (data.ok && data.token) {
-          adminAuthorized = true;
-          adminToken = data.token;
-          console.log("🔐 DEMO ACCESS GRANTED");
-          state.currentView = "admin";
-          render();
-        }
-      } catch (err) {
-        console.error("Demo auth error:", err);
-      }
-    };
-  }
 }
 
 function setActiveTab() {
@@ -1484,7 +1453,6 @@ function render() {
     map2dBtn.addEventListener("click", () => {
       state.mapMode = "2d";
       initialiseRealMap();
-      // Update button states
       map2dBtn.classList.add("active");
       map3dBtn.classList.remove("active");
     });
@@ -1493,10 +1461,60 @@ function render() {
     map3dBtn.addEventListener("click", () => {
       state.mapMode = "3d";
       initialiseRealMap();
-      // Update button states
       map3dBtn.classList.add("active");
       map2dBtn.classList.remove("active");
     });
+  }
+
+  // Header buttons: Simulation, Export, ThermaAI
+  const simulateBtn = document.querySelector("#simulate");
+  if (simulateBtn && !simulateBtn.dataset.bound) {
+    simulateBtn.addEventListener("click", async () => {
+      simulateBtn.disabled = true;
+      simulateBtn.textContent = "⏳";
+      await simulateHeatwaveTimeline();
+      simulateBtn.disabled = false;
+      simulateBtn.textContent = "🔥";
+    });
+    simulateBtn.dataset.bound = "true";
+  }
+
+  const exportBtn = document.querySelector("#export");
+  if (exportBtn && !exportBtn.dataset.bound) {
+    exportBtn.addEventListener("click", () => {
+      window.open(`/api/export/geojson?hour=${state.hour}`, "_blank");
+    });
+    exportBtn.dataset.bound = "true";
+  }
+
+  // Ward dossier buttons (in shared-ui.js rendered HTML)
+  const broadcastBtn = document.querySelector("#broadcastWardAlert");
+  if (broadcastBtn && !broadcastBtn.dataset.bound) {
+    broadcastBtn.addEventListener("click", () => {
+      const ward = selectedWard();
+      if (!ward) return;
+      const message = `Heat alert for ${ward.name}: ${ward.assessment?.tier?.label || "Elevated"} risk (HTSI ${ward.assessment?.htsi || "N/A"}). Seek cooling centres.`;
+      showToast(`📢 Alert broadcast for ${ward.name}`, "success");
+      console.log("Broadcast:", message);
+    });
+    broadcastBtn.dataset.bound = "true";
+  }
+
+  const downloadBtn = document.querySelector("#downloadWardDossier");
+  if (downloadBtn && !downloadBtn.dataset.bound) {
+    downloadBtn.addEventListener("click", () => {
+      const ward = selectedWard();
+      if (!ward) return;
+      const data = JSON.stringify({ ward, assessment: ward.assessment }, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${ward.id}-dossier.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+    downloadBtn.dataset.bound = "true";
   }
 }
 

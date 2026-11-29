@@ -657,7 +657,8 @@
 }
 
 .directive--active {
-  border-left: 3px solid var(--heat-4);
+  border-left: 1px solid var(--heat-4);
+  background: var(--color-paper-2);
 }
 
 .directive--inactive {
@@ -972,6 +973,34 @@
 
 .cooling-card .btn {
   flex-shrink: 0;
+}
+
+.cooling-list {
+  display: grid;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg);
+}
+
+.cooling-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding: var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-well);
+}
+
+.cooling-row h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+@media (max-width: 640px) {
+  .cooling-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 /* Toast */

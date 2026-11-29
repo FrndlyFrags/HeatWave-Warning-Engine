@@ -4,6 +4,8 @@
  */
 
 import {
+  coolingZones,
+  distanceInKm,
   nearestCoolingZone,
   nearestWard,
   riskBadge,
@@ -217,44 +219,45 @@ function renderCoolingCentre(ward, weather) {
   const el = document.querySelector('#public-cooling');
   if (!el) return;
 
-  let nearestZone = null;
-  if (state.userLocation) {
-    nearestZone = nearestCoolingZone(state.userLocation.lat, state.userLocation.lng);
-  } else if (ward) {
-    // Find cooling zone in same ward or nearest
-    nearestZone = coolingZones.find(z => z.wardId === ward.id) || coolingZones[0];
-  }
+  const hasLoc = !!state.userLocation;
 
-  if (nearestZone) {
-    const distance = state.userLocation
-      ? nearestZone.distance.toFixed(1)
-      : '—';
+  const zones = [...coolingZones]
+    .map((zone) => ({
+      ...zone,
+      distance: hasLoc
+        ? distanceInKm(state.userLocation.lat, state.userLocation.lng, zone.lat, zone.lng)
+        : null
+    }))
+    .sort((a, b) => (hasLoc ? a.distance - b.distance : 0));
 
-    el.innerHTML = `
-      <section class="panel cooling-card">
-        <p class="eyebrow">nearest cooling centre</p>
-        <h2>${nearestZone.name}</h2>
-        <div class="cooling-info">
-          <div>
-            <span class="cooling-type">${nearestZone.type}</span>
-            <p class="cooling-distance">${distance !== '—' ? `${distance} km from you` : `Ward: ${nearestZone.wardId}`}</p>
-          </div>
-          <button class="btn btn--primary" onclick="window.open('https://maps.google.com/?q=${nearestZone.lat},${nearestZone.lng}', '_blank')">
-            OPEN IN MAPS
-          </button>
-        </div>
-      </section>
-    `;
-  } else {
-    el.innerHTML = `
-      <section class="panel cooling-card">
-        <p class="eyebrow">nearest cooling centre</p>
-        <h2>Enable location to find nearest centre</h2>
-        <button class="btn btn--ghost detect-location-btn" id="detectLocationBtn2">📍 Detect My Location</button>
-      </section>
-    `;
-    document.querySelector('#detectLocationBtn2')?.addEventListener('click', locateUser);
-  }
+  const listHtml = zones.map((zone) => `
+    <div class="cooling-row">
+      <div>
+        <span class="cooling-type">${zone.type}</span>
+        <h3>${zone.name}</h3>
+        <p class="cooling-distance">${
+          hasLoc ? `${zone.distance.toFixed(1)} km from you` : `Ward: ${zone.wardId}`
+        }</p>
+      </div>
+      <a class="btn btn--ghost" href="https://maps.google.com/?q=${zone.lat},${zone.lng}" target="_blank" rel="noopener">
+        OPEN IN MAPS
+      </a>
+    </div>
+  `).join('');
+
+  el.innerHTML = `
+    <section class="panel cooling-card">
+      <p class="eyebrow">${hasLoc ? 'nearest cooling centres' : 'cooling centres'}</p>
+      <div class="cooling-list">
+        ${listHtml}
+      </div>
+      ${hasLoc ? '' : `
+        <button class="btn btn--ghost detect-location-btn" id="detectLocationBtn2">📍 Detect My Location (sort by distance)</button>
+      `}
+    </section>
+  `;
+
+  document.querySelector('#detectLocationBtn2')?.addEventListener('click', locateUser);
 }
 
 async function fetchWards() {

@@ -11,8 +11,33 @@ import { askThermaAI } from "./ai.js";
 
 const app = express();
 
-app.use(cors());
+app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? true }));
 app.use(express.json());
+
+/* Security headers */
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
+
+/* Rate limit /api/ai — 10 req/min per IP.
+   shortcut: in-memory Map grows unbounded (one key per IP); fine for demo/single-process,
+   swap for a sliding-window or Redis-backed limiter before multi-instance production. */
+const aiRate = new Map();
+app.post("/api/ai", (req, res, next) => {
+  const key = req.ip;
+  const now = Date.now();
+  const entry = aiRate.get(key) || { count: 0, reset: now + 60000 };
+  if (now > entry.reset) { entry.count = 0; entry.reset = now + 60000; }
+  aiRate.set(key, entry);
+  entry.count++;
+  if (entry.count > 10) {
+    return res.status(429).json({ ok: false, error: "Too many requests. Try again later." });
+  }
+  next();
+});
 
 /* Landing page route — must come FIRST, before any other routes or middleware */
 app.get("/", (req, res) => {
