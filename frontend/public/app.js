@@ -566,8 +566,8 @@ window.focusCoolingZone = (wardId) => {
   state.selectedWardId = wardId;
   state.currentView = "map";
 
-  if (wardSelect) {
-    wardSelect.value = wardId;
+  if (getWardSelect()) {
+    getWardSelect().value = wardId;
   }
 
   render();
@@ -873,7 +873,7 @@ function initialiseRealMap() {
 
     marker.on("click", () => {
       state.selectedWardId = ward.id;
-      wardSelect.value = ward.id;
+      if (getWardSelect()) getWardSelect().value = ward.id;
       render();
     });
   });
@@ -1052,7 +1052,7 @@ function bindEvents() {
       const wardId = button.dataset.alertView;
       state.selectedWardId = wardId;
       state.currentView = "map";
-      if (wardSelect) wardSelect.value = wardId;
+      if (getWardSelect()) getWardSelect().value = wardId;
       render();
     });
   });
@@ -1061,7 +1061,7 @@ function bindEvents() {
     row.addEventListener("click", () => {
       state.selectedWardId = row.dataset.wardRow;
       state.currentView = "map";
-      if (wardSelect) wardSelect.value = state.selectedWardId;
+      if (getWardSelect()) getWardSelect().value = state.selectedWardId;
       render();
     });
   });
