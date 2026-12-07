@@ -1,4 +1,4 @@
-console.log("🔥 THERMADElHI APP.JS LOADED 🔥");
+console.log("ThermaDelhi App loaded.");
 import { coolingZones, nearestWard } from './shared-ui.js';
 import { state, admin, selectedWard } from './core/state.js';
 import {
@@ -16,13 +16,15 @@ import { logicView } from './views/logic.js';
 import { resourceView } from './views/resources.js';
 import { adminLoginView, governmentControlCentre } from './views/admin.js';
 import { showToast, showGpsStatus } from './components/toast.js';
-import { bindThermaAI } from './components/thermaai.js';
+import { bindThermaAI, renderThermaAIPanel } from './components/thermaai.js';
+import { getIcon } from './lib/icons.js';
 
 // ===============================
-// 🔐 ADMIN AUTHORIZATION
+// Admin Authorization
 // Credentials moved to server; client stores auth token only
 // ===============================
-let _adminLogoutBound = false; // ensures one-time binding regardless of view switches
+let _adminLogoutBound = false;
+let _thermaAIRendered = false;
 
 const app = document.querySelector("#app");
 
@@ -303,7 +305,7 @@ function bindEvents() {
         showGpsStatus("Failed to issue alert. Try again.", "error");
       } finally {
         issueGovAlert.disabled = false;
-        issueGovAlert.textContent = "🚨 ISSUE HEAT ALERT";
+        issueGovAlert.textContent = `${getIcon('alert')} ISSUE HEAT ALERT`;
       }
     });
   }
@@ -339,15 +341,15 @@ function bindEvents() {
         if (data.ok && data.token) {
           admin.authorized = true;
           admin.token = data.token;
-          console.log("🔐 ADMIN AUTHORIZATION SUCCESSFUL");
+          console.log("Admin authorization successful");
           state.currentView = "admin";
           render();
         } else {
-          if (errorBox) errorBox.textContent = "❌ Invalid official ID or password.";
-          console.log("🚫 UNAUTHORIZED ADMIN ACCESS");
+          if (errorBox) errorBox.textContent = "Invalid official ID or password.";
+          console.log("Unauthorized admin access");
         }
       } catch (err) {
-        if (errorBox) errorBox.textContent = "⚠ Connection error. Please try again.";
+        if (errorBox) errorBox.textContent = "Connection error. Please try again.";
         console.error("Admin auth error:", err);
       }
     };
@@ -395,11 +397,11 @@ function dashboardLayout(viewHtml) {
           <small style="font-size: var(--text-xs); color: var(--text-muted); font-family: var(--font-outlier);">DELHI NCR HEAT COMMAND</small>
         </div>
         <nav class="sidebar-nav" role="navigation" aria-label="Dashboard navigation">
-          <a class="nav-item ${state.currentView === 'map' ? 'active' : ''}" href="#" data-view="map" role="menuitem"><span aria-hidden="true">🗺</span> Intelligence Map</a>
-          <a class="nav-item ${state.currentView === 'dashboard' ? 'active' : ''}" href="#" data-view="dashboard" role="menuitem"><span aria-hidden="true">📊</span> Situation Dashboard</a>
-          <a class="nav-item ${state.currentView === 'logic' ? 'active' : ''}" href="#" data-view="logic" role="menuitem"><span aria-hidden="true">⚙</span> Risk Logic</a>
-          <a class="nav-item ${state.currentView === 'resources' ? 'active' : ''}" href="#" data-view="resources" role="menuitem"><span aria-hidden="true">❄</span> Cooling Resources</a>
-          <a class="nav-item ${state.currentView === 'admin' ? 'active' : ''}" href="#" data-view="admin" role="menuitem"><span aria-hidden="true">🔐</span> Command Centre</a>
+          <a class="nav-item ${state.currentView === 'map' ? 'active' : ''}" href="#" data-view="map" role="menuitem">${getIcon('map')} Intelligence Map</a>
+          <a class="nav-item ${state.currentView === 'dashboard' ? 'active' : ''}" href="#" data-view="dashboard" role="menuitem">${getIcon('dashboard')} Situation Dashboard</a>
+          <a class="nav-item ${state.currentView === 'logic' ? 'active' : ''}" href="#" data-view="logic" role="menuitem">${getIcon('logic')} Risk Logic</a>
+          <a class="nav-item ${state.currentView === 'resources' ? 'active' : ''}" href="#" data-view="resources" role="menuitem">${getIcon('cooling')} Cooling Resources</a>
+          <a class="nav-item ${state.currentView === 'admin' ? 'active' : ''}" href="#" data-view="admin" role="menuitem">${getIcon('admin')} Command Centre</a>
         </nav>
         <div class="sidebar-footer">
           <div class="sidebar-footer-label">LAST UPDATE</div>
@@ -417,10 +419,9 @@ function dashboardLayout(viewHtml) {
               <div class="header-clock-label">LIVE · DELHI IST</div>
               <div id="headerLiveTime" class="header-clock-time">--:--:--</div>
             </div>
-            <button id="simulate" class="btn btn--ghost" title="Heatwave simulation" style="min-height: 40px; padding: 0 var(--space-md);">🔥</button>
-            <button id="locateMe" class="btn btn--ghost" title="Locate me" style="min-height: 40px; padding: 0 var(--space-md);">📍</button>
-            <button id="export" class="btn btn--ghost" title="Export GeoJSON" style="min-height: 40px; padding: 0 var(--space-md);">⬇</button>
-            <button id="thermaAIButton" class="btn btn--primary" style="min-height: 40px; padding: 0 var(--space-md);">🤖 ThermaAI</button>
+            <button id="simulate" class="btn btn--ghost" title="Heatwave simulation" style="min-height: 40px; padding: 0 var(--space-md);">${getIcon('fire')}</button>
+            <button id="locateMe" class="btn btn--ghost" title="Locate me" style="min-height: 40px; padding: 0 var(--space-md);">${getIcon('locate')}</button>
+            <button id="export" class="btn btn--ghost" title="Export GeoJSON" style="min-height: 40px; padding: 0 var(--space-md);">${getIcon('export')}</button>
           </div>
         </header>
         <main class="content-main" id="app-main" role="main">${viewHtml}</main>
@@ -459,16 +460,16 @@ function render() {
     if (state._mapClockTimer) { clearInterval(state._mapClockTimer); state._mapClockTimer = null; }
   }
 
-  // Header buttons: Simulation, Export, ThermaAI
+  // Header buttons: Simulation, Export
   const simulateBtn = document.querySelector("#simulate");
   if (simulateBtn && !simulateBtn.dataset.bound) {
     simulateBtn.addEventListener("click", async () => {
       simulateBtn.disabled = true;
       simulateBtn.textContent = "⏳";
       await simulateHeatwaveTimeline();
-      showToast("🔥 HEATWAVE SIMULATION COMPLETE");
+      showToast("Heatwave simulation complete", "success");
       simulateBtn.disabled = false;
-      simulateBtn.textContent = "🔥";
+      simulateBtn.textContent = getIcon('fire');
     });
     simulateBtn.dataset.bound = "true";
   }
@@ -490,11 +491,11 @@ function render() {
             if (ws) ws.value = closest.id;
             render();
           }
-          showToast(`📍 Location found · Nearest ward: ${closest?.name || "Delhi NCR"}`, "success");
+          showToast(`${getIcon('locate')} Location found · Nearest ward: ${closest?.name || "Delhi NCR"}`, "success");
         },
         (err) => {
           if (err.code === 1) {
-            showToast("🔒 Location is BLOCKED for this site. Click the lock icon in the address bar → Site settings → Location → Allow, then reload.", "error");
+            showToast(`${getIcon('shield')} Location is BLOCKED for this site. Click the lock icon in the address bar → Site settings → Location → Allow, then reload.`, "error");
           } else {
             showToast("GPS unavailable. Check device location settings and try again.", "error");
           }
@@ -520,7 +521,7 @@ function render() {
       const ward = selectedWard();
       if (!ward) return;
       const message = `Heat alert for ${ward.name}: ${ward.assessment?.tier?.label || "Elevated"} risk (HTSI ${ward.assessment?.htsi || "N/A"}). Seek cooling centres.`;
-      showToast(`📢 Alert broadcast for ${ward.name}`, "success");
+      showToast(`Alert broadcast for ${ward.name}`, "success");
       console.log("Broadcast:", message);
     });
     broadcastBtn.dataset.bound = "true";
@@ -541,6 +542,16 @@ function render() {
       URL.revokeObjectURL(url);
     });
     downloadBtn.dataset.bound = "true";
+  }
+
+  // Render ThermaAI panel once
+  if (!_thermaAIRendered) {
+    const aiContainer = document.querySelector('#thermaAI');
+    if (aiContainer) {
+      aiContainer.innerHTML = renderThermaAIPanel();
+      bindThermaAI();
+      _thermaAIRendered = true;
+    }
   }
 }
 

@@ -6,6 +6,7 @@
   <style>/* Hallmark · inline floor */html,body{overflow-x:clip}:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}</style>
   <title>ThermaEngine Command Centre</title>
   <meta name="description" content="Authorized government heat response control centre for Delhi NCR.">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2" crossorigin>
@@ -24,37 +25,14 @@
 
   <main id="app"></main>
 
-  <!-- THERMAAI CHAT -->
-  <div id="thermaAI">
-    <button class="therma-ai-button" id="thermaAIButton">
-      <span class="therma-ai-icon">🤖</span>
-      <span>ThermaAI</span>
-    </button>
-    <div class="therma-ai-chat" id="thermaAIChat">
-      <div class="therma-ai-header">
-        <div>
-          <div class="therma-ai-title">THERMA<span>AI</span></div>
-          <div class="therma-ai-subtitle">Heat Intelligence Assistant</div>
-        </div>
-        <button class="therma-ai-close" id="thermaAIClose">&times;</button>
-      </div>
-      <div class="therma-ai-messages" id="thermaAIMessages"></div>
-      <div class="therma-ai-suggestions" id="thermaAISuggestions">
-        <button class="ai-suggestion">What wards are at extreme risk right now?</button>
-        <button class="ai-suggestion">Explain the HTSI calculation for Wazirpur</button>
-        <button class="ai-suggestion">Which cooling centres have capacity?</button>
-        <button class="ai-suggestion">Generate a heat alert for Seelampur</button>
-      </div>
-      <div class="therma-ai-input-area">
-        <input type="text" id="thermaAIInput" placeholder="Ask about heat risk, wards, or protocols..." autocomplete="off">
-        <button id="thermaAISend" aria-label="Send">➤</button>
-      </div>
-    </div>
-  </div>
+<!-- THERMAAI CHAT (rendered by module) -->
+<div id="thermaAI"></div>
 
-  <!-- TOAST -->
-  <div id="toast"></div>
+<!-- TOAST -->
+<div id="toast"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha256-28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" integrity="sha256-ad33c2df9ada8a663c2147357828f980d0b7ca731ef33eb3c6e4f327c3b2cda5" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha256-vpYzxNhw4m+zfxz+XFp3GBZnEUAD6hYgeseFDY2ordE=" crossorigin="anonymous"></script>
   <script type="module" src="/app.js"></script>
 </body>
