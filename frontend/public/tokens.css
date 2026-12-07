@@ -1,75 +1,81 @@
 @layer tokens {
 /* ===================================================================
-   THERMAENGINE — DESIGN TOKENS
-   Single source of truth for colors, type, spacing, motion, radii
-   
+   THERMAENGINE — DESIGN TOKENS (Art Direction Phase 4)
+   Single source of truth for oklch colors, type, and motion.
+   Values revalued to the "Thermal Instrument & Public Broadsheet"
+   direction (docs/design-direction.md). Existing token NAMES are kept
+   so no var() call site in the CSS needs to change.
    =================================================================== */
 
 :root {
-  /* ── Color palette ─────────────────────────────────────────────────── */
-  --color-paper: #0e0d0b;
-  --color-paper-2: #161410;
-  --color-paper-3: #1e1c18;
-  --color-ink: #f5f0e8;
-  --color-ink-2: #c8beb0;
-  /* secondary body text            */
-  --color-muted: #a89f91;
-  /* labels, captions               */
-  --color-accent: #f5c924;
-  /* primary brand                  */
+  /* ── Base Surfaces (oklch — warm charcoal, not bluish "AI dark") ─── */
+  --color-paper: oklch(0.13 0.012 55);
+  --color-paper-2: oklch(0.17 0.015 55);   /* elevated panel */
+  --color-paper-3: oklch(0.21 0.018 55);   /* inset / well */
+  --color-paper-muted: var(--color-paper-2);
+
+  /* ── Ink ──────────────────────────────────────────────────────────── */
+  --color-ink: oklch(0.96 0.008 75);       /* primary off-white */
+  --color-ink-2: oklch(0.72 0.015 65);     /* secondary / captions */
+  --color-muted: var(--color-ink-2);
+  --color-ink-muted: var(--color-ink-2);
+
+  /* ── Accent & functional (copper = interactive chrome only) ─────── */
+  --color-accent: oklch(0.66 0.10 48);
   --color-accent-ink: var(--color-paper);
-  /* dark text on accent bg       */
-  --color-accent-dim: rgba(245, 201, 36, 0.15);
+  --color-accent-dim: oklch(0.66 0.10 48 / 0.15);
   --color-focus: var(--color-accent);
-  --color-success: #4ade80;
-  --color-cool: #60a5fa;
+  --color-success: var(--heat-1);
+  --color-cool: oklch(0.78 0.12 225);      /* ice cyan (survives CVD) */
+  --color-cooling: var(--color-cool);
 
-  /* Rule lines / hairlines */
-  --color-rule: rgba(245, 201, 36, 0.20);
-  --color-rule-2: rgba(245, 201, 36, 0.40);
-  --rule-hair: 0.5px;
+  /* ── Rules / hairlines ───────────────────────────────────────────── */
+  --color-rule: oklch(0.34 0.02 55 / 0.45);
+  --color-rule-2: oklch(0.66 0.10 48 / 0.4);
+  --color-border: var(--color-rule);
+  --rule-hair: 1px;
 
-  /* Heat-tier colours (aligned with risk-engine.js tier colors)       */
-  --heat-0: #4ade80;
-  /* Low       */
-  --heat-1: #86efac;
-  --heat-2: #facc15;
-  /* Moderate  */
-  --heat-3: #fb923c;
-  --heat-4: #ef4444;
-  /* High      */
-  --heat-5: #f87171;
-  /* Extreme   */
-  --heat-6: #ec4899;
-  /* Critical  */
+  /* ── Unified 5-Tier Heat Ramp (oklch, monotonic lightness ↓) ───────
+     Aligned 1:1 to shared/risk-engine.js getRiskTier() (5 levels).
+     Hotter = darker + more saturated, so severity reads by value,
+     not just hue, under deuteranopia/protanopia.
+     --heat-0 / --heat-6 are kept as compat aliases only.          ─── */
+  --heat-0: var(--heat-1);
+  --heat-1: oklch(0.80 0.15 145);          /* 1 · Low (viridian) */
+  --heat-2: oklch(0.72 0.17 88);            /* 2 · Moderate (amber) */
+  --heat-3: oklch(0.66 0.19 52);            /* 3 · Elevated (terracotta) */
+  --heat-4: oklch(0.60 0.22 30);            /* 4 · High (vermilion) */
+  --heat-5: oklch(0.52 0.26 14);            /* 5 · Extreme (magenta-crimson) */
+  --heat-6: var(--heat-5);
+  --tier-5: var(--heat-5);
 
-  /* ── Typography ────────────────────────────────────────────────────── */
-  --font-display: 'Boska', Georgia, serif;
-  --font-body: 'Geist', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', monospace;
-  --font-outlier: 'Space Grotesk', var(--font-body);
+  /* ── Typography (self-hosted — see frontend/public/fonts/fonts.css) */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-outlier: var(--font-mono);          /* data/label face */
 
   --display-weight: 500;
   --tracking-display: -0.02em;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
-  --text-md: 1rem;
+  --text-md: 0.9375rem;
   --text-lg: 1.25rem;
   --text-xl: 1.5rem;
   --text-2xl: 2rem;
   --text-3xl: 2.5rem;
   --text-4xl: 3.5rem;
-  --text-display: clamp(2.5rem, 6vw, 5rem);
+  --text-display: clamp(3rem, 7vw, 6rem);
   --text-display-s: var(--text-xl);
   --text-section: clamp(1.5rem, 3vw, 2.25rem);
   --text-title: var(--text-lg);
   --text-lead: var(--text-lg);
 
-  /* ── Spacing scale ─────────────────────────────────────────────────── */
-  --space-2xs: 0.125rem;
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
+  /* ── Spacing scale ───────────────────────────────────────────────── */
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
   --space-md: 1rem;
   --space-lg: 1.5rem;
   --space-xl: 2rem;
@@ -80,29 +86,33 @@
   --section-gap-l: var(--space-3xl);
   --section-gap-s: var(--space-lg);
 
-  /* ── Layout ────────────────────────────────────────────────────────── */
+  /* ── Layout ──────────────────────────────────────────────────────── */
   --container: 1200px;
   --gutter: var(--space-lg);
 
-  /* ── Radius ────────────────────────────────────────────────────────── */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* ── Radius ──────────────────────────────────────────────────────── */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
   --radius-pill: 999px;
   --radius-card: var(--radius-lg);
   --radius-well: var(--radius-lg);
 
-  /* ── Shadows ───────────────────────────────────────────────────────── */
+  /* ── Shadows ─────────────────────────────────────────────────────── */
   --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
 
-  /* ── Z-index scale ─────────────────────────────────────────────────── */
+  /* ── Z-index scale ──────────────────────────────────────────────── */
   --z-sticky-nav: 100;
 
-  /* ── Motion ────────────────────────────────────────────────────────── */
-  --dur-micro: 100ms;
-  --dur-short: 180ms;
+  /* ── Motion (drives lib/motion.js; --ease-out kept for existing CSS) */
+  --dur-micro: 120ms;
+  --dur-short: 240ms;
+  --dur-med: 400ms;
+  --dur-narrative: 800ms;
   --transition-fast: 150ms ease;
   --transition-normal: 250ms ease;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-smooth: cubic-bezier(0.65, 0, 0.35, 1);
 }
 }

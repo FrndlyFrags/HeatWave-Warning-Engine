@@ -16,16 +16,17 @@ html {
 body {
   font-family: var(--font-body);
   font-size: var(--text-md);
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--color-ink);
   background: var(--color-paper);
+  font-weight: 400;
 }
 
 h1, h2, h3 {
   font-family: var(--font-display);
-  font-weight: var(--display-weight);
-  letter-spacing: var(--tracking-display);
-  line-height: 1.04;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
   color: var(--color-ink);
 }
 
@@ -54,71 +55,29 @@ h1, h2, h3 {
   padding-inline: var(--space-lg);
 }
 
-/* Buttons */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: 0.6rem 1.2rem;
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-  border: none;
+/* Base Headings */
+.display-xl {
+  font-size: clamp(3rem, 7vw, 6rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
 }
 
-.btn--primary {
-  background: var(--color-accent);
-  color: var(--color-paper);
+.display-l {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.05;
 }
 
-.btn--primary:hover {
-  background: #e6b800;
+.section-head {
+  font-size: clamp(1.25rem, 2.5vw, 1.875rem);
+  letter-spacing: -0.02em;
 }
 
-.btn--ghost {
-  background: transparent;
-  color: var(--color-ink);
-  border: 1px solid var(--color-border);
-}
-
-.btn--ghost:hover {
-  background: var(--color-accent-dim);
-  border-color: var(--color-accent);
-}
-
-/* Utility */
+/* ── Shared utilities (consumed by both landing.css and styles-v2.css) ── */
 .well {
-  background: var(--color-paper-muted);
-  border: 1px solid var(--color-border);
+  background: var(--surface-2);
+  border: var(--rule-hair) solid var(--rule);
   border-radius: var(--radius-lg);
-}
-
-.link-arrow {
-  color: var(--color-accent);
-  text-decoration: none;
-  font-size: var(--text-sm);
-}
-
-.link-arrow::after {
-  content: ' →';
-  transition: transform var(--transition-fast);
-  display: inline-block;
-}
-
-.link-arrow:hover::after {
-  transform: translateX(4px);
-}
-
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-  background: var(--color-paper-muted);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
+  padding: var(--space-xl);
 }
 
 .status-dot {
@@ -126,8 +85,31 @@ h1, h2, h3 {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tier-5);
+  background: var(--heat-5);
   flex-shrink: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.link-arrow {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.link-arrow::after {
+  content: ' →';
+  display: inline-block;
+  transition: transform var(--dur-micro) var(--ease-out-expo);
+}
+
+.link-arrow:hover::after {
+  transform: translateX(4px);
 }
 
 @keyframes pulse {
@@ -137,13 +119,5 @@ h1, h2, h3 {
 
 .keep-motion {
   animation: pulse 2s ease-in-out infinite;
-}
-
-/* Responsive helper */
-@media (max-width: 640px) {
-  :root {
-    --space-lg: 1rem;
-    --space-xl: 1.5rem;
-  }
 }
 }
