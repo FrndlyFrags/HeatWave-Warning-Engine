@@ -16,7 +16,7 @@
 
   /* ── Ink ──────────────────────────────────────────────────────────── */
   --color-ink: oklch(0.96 0.008 75);       /* primary off-white */
-  --color-ink-2: oklch(0.72 0.015 65);     /* secondary / captions */
+  --color-ink-2: oklch(0.78 0.015 65);     /* secondary / captions — raised for 4.5:1 contrast on dark */
   --color-muted: var(--color-ink-2);
   --color-ink-muted: var(--color-ink-2);
 
