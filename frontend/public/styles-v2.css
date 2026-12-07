@@ -1,6 +1,8 @@
 /* ThermEngine Dashboard · Command Centre · Tactical UI */
 @import url("./tokens.css");
 @import url("./base.css");
+@layer tokens, base, app;
+@layer app {
 
 :root {
   --nav-width: 280px;
@@ -2542,4 +2544,5 @@ body {
   .dossier-actions { flex-direction: column; }
   .gov-priority-row { flex-wrap: wrap; }
   .priority-btn { width: 100%; margin-top: var(--space-sm); }
+}
 }

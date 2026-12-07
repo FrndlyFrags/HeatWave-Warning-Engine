@@ -1,3 +1,4 @@
+@layer tokens {
 /* ===================================================================
    THERMAENGINE — DESIGN TOKENS
    Single source of truth for colors, type, spacing, motion, radii
@@ -103,4 +104,5 @@
   --transition-fast: 150ms ease;
   --transition-normal: 250ms ease;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
 }

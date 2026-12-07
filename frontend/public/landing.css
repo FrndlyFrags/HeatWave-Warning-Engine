@@ -1,6 +1,8 @@
 /* Kiln · landing surface — imports tokens + base, then lands surface-specific rules */
 @import url("./tokens.css");
 @import url("./base.css");
+@layer tokens, base, app;
+@layer app {
 
 /* Surface text-wrap */
 .hero-text h1,
@@ -1153,4 +1155,6 @@
     min-width: 0;
     width: 100%;
   }
+}
+
 }

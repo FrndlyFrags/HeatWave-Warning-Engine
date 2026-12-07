@@ -1,3 +1,4 @@
+@layer base {
 /* Hallmark · base resets and defaults */
 
 *, *::before, *::after {
@@ -144,4 +145,5 @@ h1, h2, h3 {
     --space-lg: 1rem;
     --space-xl: 1.5rem;
   }
+}
 }
