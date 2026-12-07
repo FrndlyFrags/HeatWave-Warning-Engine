@@ -6,37 +6,17 @@ import {
   wardDossier,
   calculateHeatRisk
 } from './shared-ui.js';
-
-const state = {
-  wards: [],
-  selectedWardId: "DEL-MCD-064",
-  hour: 14,
-  currentView: "map",
-  mapMode: "2d", // '2d' | '3d'
-  heatwaveSimulation: false,
-  leafletMap: null,
-  maplibreMap: null,
-  userMarker: null,
-  userLocation: null,
-
-  // Live weather
-  weather: null,
-  weatherLoading: false,
-  weatherError: null,
-
-  // Timers — tracked for cleanup
-  _mapClockTimer: null,
-  _weatherPollTimer: null,
-  _sidebarClockTimer: null,
-};
+import { state, admin, selectedWard } from './core/state.js';
+import {
+  loadWards,
+  loadLiveWeather,
+  simulateHeatwaveTimeline
+} from './core/api.js';
 
 // ===============================
 // 🔐 ADMIN AUTHORIZATION
 // Credentials moved to server; client stores auth token only
 // ===============================
-
-let adminAuthorized = false;
-let adminToken = null;
 let _adminLogoutBound = false; // ensures one-time binding regardless of view switches
 
 const app = document.querySelector("#app");
@@ -51,9 +31,6 @@ function getTimeLabel() {
   return document.querySelector("#timeLabel");
 }
 
-function selectedWard() {
-  return state.wards.find((ward) => ward.id === state.selectedWardId);
-}
 
 function updateMapLiveClock() {
   const dateElement = document.querySelector("#mapLiveDate");
@@ -1038,8 +1015,8 @@ function bindEvents() {
     const logout = document.querySelector("#adminLogoutBtn");
     if (logout) {
       logout.onclick = () => {
-        adminAuthorized = false;
-        adminToken = null;
+        admin.authorized = false;
+        admin.token = null;
         state.currentView = "dashboard";
         render();
       };
@@ -1187,8 +1164,8 @@ function bindEvents() {
         });
         const data = await response.json();
         if (data.ok && data.token) {
-          adminAuthorized = true;
-          adminToken = data.token;
+          admin.authorized = true;
+          admin.token = data.token;
           console.log("🔐 ADMIN AUTHORIZATION SUCCESSFUL");
           state.currentView = "admin";
           render();
@@ -1208,7 +1185,7 @@ function bindEvents() {
 function setActiveTab() {
   document.querySelectorAll(".nav-option").forEach((button) => {
     const view = button.dataset.view;
-    if (view === "admin" && !adminAuthorized) {
+    if (view === "admin" && !admin.authorized) {
       button.disabled = true;
       return;
     }
@@ -1223,7 +1200,7 @@ function getViewContent() {
     case "dashboard": return dashboardView();
     case "logic": return logicView();
     case "resources": return resourceView();
-    case "admin": return adminAuthorized ? governmentControlCentre() : adminLoginView();
+    case "admin": return admin.authorized ? governmentControlCentre() : adminLoginView();
     default: return mapView();
   }
 }
@@ -1335,6 +1312,7 @@ function render() {
       simulateBtn.disabled = true;
       simulateBtn.textContent = "⏳";
       await simulateHeatwaveTimeline();
+      showToast("🔥 HEATWAVE SIMULATION COMPLETE");
       simulateBtn.disabled = false;
       simulateBtn.textContent = "🔥";
     });
@@ -1410,57 +1388,6 @@ function render() {
     });
     downloadBtn.dataset.bound = "true";
   }
-}
-
-async function loadLiveWeather() {
-  state.weatherLoading = true;
-  state.weatherError = null;
-  try {
-    const response = await fetch("/api/weather");
-    if (!response.ok) throw new Error("Weather request failed");
-    const data = await response.json();
-    if (!data.ok) throw new Error(data.error || "Weather unavailable");
-    state.weather = data;
-  } catch (error) {
-    console.error("Live weather error:", error);
-    state.weatherError = "Live weather unavailable";
-  } finally {
-    state.weatherLoading = false;
-  }
-}
-
-async function simulateHeatwaveTimeline() {
-  const now = new Date();
-  const currentHour = now.getHours();
-  state.heatwaveSimulation = true;
-  for (let hour = 0; hour <= currentHour; hour++) {
-    state.hour = hour;
-    const hs = getHourSlider();
-    const tl = getTimeLabel();
-    if (hs) hs.value = hour;
-    if (tl) tl.textContent = `${String(hour).padStart(2, "0")}:00 IST · 🔥 HEATWAVE SIMULATION`;
-    const response = await fetch(`/api/wards?hour=${hour}`);
-    state.wards = await response.json();
-    const ws = getWardSelect();
-    if (ws) {
-      ws.innerHTML = state.wards.map((ward) => `<option value="${ward.id}">${ward.name}</option>`).join("");
-      ws.value = state.selectedWardId;
-    }
-    render();
-    await new Promise((resolve) => setTimeout(resolve, 700));
-  }
-  showToast("🔥 HEATWAVE SIMULATION COMPLETE");
-}
-
-async function loadWards() {
-  const response = await fetch(`/api/wards?hour=${state.hour}`);
-  state.wards = await response.json();
-  const ws = getWardSelect();
-  if (ws) {
-    ws.innerHTML = state.wards.map((ward) => `<option value="${ward.id}">${ward.name}</option>`).join("");
-    ws.value = state.selectedWardId;
-  }
-  window.render && window.render();
 }
 
 function bindWardSelect() {
