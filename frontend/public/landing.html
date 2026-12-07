@@ -7,6 +7,7 @@
   <style>/* Hallmark · inline floor */html,body{overflow-x:clip}:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}</style>
   <title>ThermaEngine: Delhi NCR Heat Intelligence</title>
   <meta name="description" content="Real-time thermal stress monitoring for Delhi wards. Track heat risk, cooling zones and emergency directives on the operational dashboard.">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/6NUu8FyLNQOQZAnv9bYEvDiIdE9Ea92uemAk_WBq8U_9v0c2Wa0K7iN7hzFUPJH58nib14c7qv8.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx7cwhsk.woff2" crossorigin>
@@ -34,16 +35,17 @@
 
   <!-- HERO: LIVE THERMAL READOUT -->
   <section class="hero-banner">
+    <canvas id="heatFieldCanvas" class="heat-field" aria-hidden="true"></canvas>
     <div class="container">
       <div class="hero-grid">
         <div class="hero-text">
-          <h1 class="display-xl">heat risk is<br><span class="accent-fill">hyperlocal</span></h1>
+          <h1 class="display-xl">Delhi NCR Heat Stress Intelligence</h1>
           <p class="lead">
-            Scores every Delhi ward on real physiological heat stress.
+            Real-time physiological heat risk scoring for all 22 MCD and NDMC municipal wards. Driven by Wet Bulb Globe Temperature (WBGT) and human thermal stress index (HTSI).
           </p>
           <div class="hero-actions">
-            <a class="btn btn--primary" href="/dashboard">launch command</a>
-            <a class="btn btn--ghost" href="#risk">view ward risk</a>
+            <a class="btn btn--primary" href="/dashboard">Open Heat Command</a>
+            <a class="btn btn--ghost" href="#risk">Explore Ward Risk</a>
           </div>
           <div class="hero-meta">
             <span class="meta-line"><strong class="num">22</strong> wards</span>
@@ -149,6 +151,10 @@
 
   <!-- TOAST CONTAINER -->
   <div id="toast"></div>
+
+  <!-- GSAP + ScrollTrigger (pinned, SRI-verified) -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha256-28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" integrity="sha256-ad33c2df9ada8a663c2147357828f980d0b7ca731ef33eb3c6e4f327c3b2cda5" crossorigin="anonymous"></script>
 
   <script type="module" src="/landing.js"></script>
 </body>

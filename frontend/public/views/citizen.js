@@ -1,11 +1,16 @@
-/* Citizen / public view (served at `/` via landing.html). Owns its own
-   state (distinct from the dashboard's) and all its section renderers.
-   Pure enough to rewrite wholesale in Phase 4. */
+/* Citizen / public view (served at `/` via landing.html).
+   Art-directed rebuild: generative heat-field background, ScrollTrigger reveals,
+   interactive ward risk explorer, zero emoji. */
+
 import {
   coolingZones,
   distanceInKm,
   nearestWard
 } from '../shared-ui.js';
+
+import { getIcon } from '../lib/icons.js';
+import { initHeatField } from '../lib/heatfield.js';
+import { animateCountUp, isReducedMotion, DURATIONS, EASINGS } from '../lib/motion.js';
 
 const state = {
   wards: [],
@@ -13,14 +18,14 @@ const state = {
   weatherLoading: false,
   weatherError: null,
   userLocation: null,
-  _weatherPollTimer: null
+  _weatherPollTimer: null,
+  _heatField: null
 };
 
 function selectedWard() {
   if (state.userLocation) {
     return nearestWard(state.wards, state.userLocation.lat, state.userLocation.lng);
   }
-  // Return worst-off ward as default
   return [...state.wards].sort((a, b) =>
     (b.assessment?.htsi || 0) - (a.assessment?.htsi || 0)
   )[0];
@@ -54,13 +59,13 @@ function handleUserLocation(position) {
   };
 
   const closestWard = nearestWard(state.wards, state.userLocation.lat, state.userLocation.lng);
-  showToast(`📍 Location found · Nearest ward: ${closestWard?.name || 'Delhi NCR'}`, 'success');
+  showToast(`${getIcon('locate')} Location found · Nearest ward: ${closestWard?.name || 'Delhi NCR'}`, 'success');
   renderAll();
 }
 
 function handleLocationError(error) {
   if (error.code === 1) {
-    showToast('🔒 Location is BLOCKED for this site. Click the lock/icon in the address bar → Site settings → Location → Allow, then reload.', 'error');
+    showToast(`${getIcon('shield')} Location is BLOCKED for this site. Click the lock/icon in the address bar → Site settings → Location → Allow, then reload.`, 'error');
   } else if (error.code === 2) {
     showToast('GPS position unknown. Check your device location/GPS and try again.', 'error');
   } else {
@@ -68,6 +73,27 @@ function handleLocationError(error) {
   }
 }
 
+/* ============================================================
+   HEAT-FIELD INITIALIZATION
+   ============================================================ */
+function initHeatFieldCanvas() {
+  const canvas = document.querySelector('#heatFieldCanvas');
+  if (!canvas || state._heatField) return;
+
+  // Intensity driven by average HTSI across wards (0..1)
+  const avgHTSI = state.wards.length
+    ? state.wards.reduce((s, w) => s + (w.assessment?.htsi || 0), 0) / state.wards.length / 100
+    : 0.5;
+
+  state._heatField = initHeatField(canvas, {
+    intensity: Math.max(0.15, Math.min(1, avgHTSI)),
+    speed: 0.06
+  });
+}
+
+/* ============================================================
+   RENDER HERO READOUT (live thermal card)
+   ============================================================ */
 function renderHeroReadout(ward, weather) {
   const el = document.querySelector('#hero-readout');
   if (!el || !ward?.assessment) return;
@@ -80,7 +106,7 @@ function renderHeroReadout(ward, weather) {
   const heatIndex = m.heatIndex || 0;
   const utci = m.utci || 0;
 
-  const rampPercent = Math.min(100, (htsi / 100) * 100);
+  const rampPercent = Math.min(100, htsi);
 
   el.innerHTML = `
     <div class="thermal-readout well">
@@ -89,27 +115,27 @@ function renderHeroReadout(ward, weather) {
         <span class="status-dot" style="background:${tier.color || '#22c55e'}"></span>
       </div>
       <div class="readout-temp">
-        <span class="num display-xl" style="color:${tier.color || '#22c55e'}">${htsi.toFixed(1)}</span>
+        <span class="num display-xl" id="liveHTSI" style="color:${tier.color || '#22c55e'}">0.0</span>
         <span class="unit">HTSI · ${ward.name}</span>
       </div>
       <div class="readout-metrics">
         <div class="metric-row">
           <span class="metric-label">wbgt</span>
-          <span class="metric-val num">${wbgt.toFixed(1)}°C</span>
+          <span class="metric-val num" id="liveWBGT">0.0</span>°C
         </div>
         <div class="metric-row">
           <span class="metric-label">heat index</span>
-          <span class="metric-val num">${heatIndex.toFixed(1)}°C</span>
+          <span class="metric-val num" id="liveHI">0.0</span>°C
         </div>
         <div class="metric-row">
           <span class="metric-label">utci</span>
-          <span class="metric-val num">${utci.toFixed(1)}°C</span>
+          <span class="metric-val num" id="liveUTCI">0.0</span>°C
         </div>
       </div>
       <div class="heat-ramp">
         <div class="ramp-track">
-          <div class="ramp-fill" style="width:${rampPercent}%"></div>
-          <div class="ramp-thumb" style="left:${rampPercent}%"></div>
+          <div class="ramp-fill" style="width:0%"></div>
+          <div class="ramp-thumb" style="left:0%"></div>
         </div>
         <div class="ramp-labels">
           <span>normal</span><span>moderate</span><span>high</span><span>extreme</span>
@@ -125,10 +151,37 @@ function renderHeroReadout(ward, weather) {
       ` : ''}
     </div>
   `;
+
+  // Animate numbers on first render
+  const htsiEl = document.querySelector('#liveHTSI');
+  const wbgtEl = document.querySelector('#liveWBGT');
+  const hiEl = document.querySelector('#liveHI');
+  const utcEl = document.querySelector('#liveUTCI');
+  const fillEl = document.querySelector('.ramp-fill');
+  const thumbEl = document.querySelector('.ramp-thumb');
+
+  if (!isReducedMotion()) {
+    animateCountUp(htsiEl, htsi, DURATIONS.narrative, 1);
+    animateCountUp(wbgtEl, wbgt, DURATIONS.narrative, 1);
+    animateCountUp(hiEl, heatIndex, DURATIONS.narrative, 1);
+    animateCountUp(utcEl, utci, DURATIONS.narrative, 1);
+  } else {
+    htsiEl.textContent = htsi.toFixed(1);
+    wbgtEl.textContent = wbgt.toFixed(1);
+    hiEl.textContent = heatIndex.toFixed(1);
+    utcEl.textContent = utci.toFixed(1);
+  }
+
+  // Animate ramp fill
+  setTimeout(() => {
+    if (fillEl) fillEl.style.width = `${rampPercent}%`;
+    if (thumbEl) thumbEl.style.left = `${rampPercent}%`;
+  }, 100);
 }
 
 function getTierAction(level) {
   switch(level) {
+    case 5: return 'Emergency conditions · Stay indoors · Activate cooling centres';
     case 4: return 'Immediate heat-safety action required · Avoid all outdoor exposure';
     case 3: return 'Protect vulnerable groups · Limit outdoor activity 11:00–16:00';
     case 2: return 'Increase precautions · Stay hydrated and seek shade';
@@ -136,53 +189,76 @@ function getTierAction(level) {
   }
 }
 
-function renderRiskCard(ward) {
+/* ============================================================
+   WARD RISK EXPLORER (interactive list with hover/focus)
+   ============================================================ */
+function renderRiskExplorer() {
   const el = document.querySelector('#public-risk');
-  if (!el || !ward?.assessment) return;
+  if (!el || !state.wards.length) return;
 
-  const a = ward.assessment;
-  const tier = a.tier || {};
-  const htsi = a.htsi || 0;
+  const wards = [...state.wards].sort((a, b) =>
+    (b.assessment?.htsi || 0) - (a.assessment?.htsi || 0)
+  );
 
   el.innerHTML = `
-    <section class="panel risk-card">
+    <section class="panel risk-explorer">
       <div class="risk-header">
         <div>
           <span class="eyebrow">current heat risk</span>
-          <h2>${tier.label.toUpperCase()}</h2>
-          <p class="muted">${ward.name} · ${ward.id}</p>
+          <h2>Ward Risk Explorer</h2>
+          <p class="muted">All 22 MCD &amp; NDMC wards ranked by HTSI</p>
         </div>
-        <div class="risk-badge-circle" style="border-color:${tier.color || '#22c55e'}">
-          <strong>${htsi.toFixed(1)}</strong>
-          <span>/ 100</span>
-        </div>
+        <button class="btn btn--ghost detect-location-btn" id="detectLocationBtn">
+          ${getIcon('locate')} Detect My Location
+        </button>
       </div>
-      <div class="risk-progress">
-        <div class="risk-fill" style="width:${Math.min(100, htsi)}%; background:${tier.color || '#22c55e'}"></div>
+      <div class="ward-list" role="list" aria-label="Wards by heat risk">
+        ${wards.map((ward, idx) => {
+          const a = ward.assessment;
+          const tier = a?.tier || {};
+          const htsi = a?.htsi || 0;
+          const isSelected = ward.id === state.selectedWardId;
+          return `
+            <article class="ward-row ${isSelected ? 'selected' : ''}" data-ward-id="${ward.id}" tabindex="0" role="listitem" aria-selected="${isSelected}">
+              <div class="ward-rank">${idx + 1}</div>
+              <div class="ward-info">
+                <div class="ward-name">${ward.name}</div>
+                <div class="ward-meta">${ward.id} · ${getIcon('map')} ${ward.lat.toFixed(4)}°N, ${ward.lng.toFixed(4)}°E</div>
+              </div>
+              <div class="ward-htsi">
+                <span class="num" style="color:${tier.color || '#22c55e'}">${htsi.toFixed(1)}</span>
+                <span class="tier-badge" style="background:${tier.color || '#22c55e'}">${tier.label || 'LOW'}</span>
+              </div>
+              <div class="ward-mini-ramp" aria-hidden="true">
+                <div class="mini-fill" style="width:${Math.min(100, htsi)}%; background:${tier.color || '#22c55e'}"></div>
+              </div>
+            </article>
+          `;
+        }).join('')}
       </div>
-      <div class="risk-metrics">
-        <div>
-          <span>WBGT</span>
-          <strong>${(a.metrics?.wbgt || 0).toFixed(1)}°C</strong>
-        </div>
-        <div>
-          <span>HEAT INDEX</span>
-          <strong>${(a.metrics?.heatIndex || 0).toFixed(1)}°C</strong>
-        </div>
-        <div>
-          <span>UTCI</span>
-          <strong>${(a.metrics?.utci || 0).toFixed(1)}°C</strong>
-        </div>
-      </div>
-      <button class="btn btn--ghost detect-location-btn" id="detectLocationBtn">
-        📍 Detect My Location
-      </button>
     </section>
   `;
 
   document.querySelector('#detectLocationBtn')?.addEventListener('click', locateUser);
+
+  // Click / keyboard navigation
+  document.querySelectorAll('.ward-row').forEach(row => {
+    const activate = () => {
+      state.selectedWardId = row.dataset.wardId;
+      document.querySelectorAll('.ward-row').forEach(r => r.classList.remove('selected'));
+      row.classList.add('selected');
+      renderAll();
+    };
+    row.addEventListener('click', activate);
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
+    });
+  });
 }
 
+/* ============================================================
+   WEATHER CARD
+   ============================================================ */
 function renderWeatherCard(weather) {
   const el = document.querySelector('#public-weather');
   if (!el) return;
@@ -208,16 +284,19 @@ function renderWeatherCard(weather) {
       <p class="eyebrow">live weather · delhi</p>
       <h2>Current Conditions</h2>
       <div class="kpis">
-        <div class="kpi"><label>TEMPERATURE</label><b>${temp}°</b>C</div>
-        <div class="kpi"><label>HUMIDITY</label><b>${humidity}%</b></div>
-        <div class="kpi"><label>WIND</label><b>${wind}</b> km/h</div>
-        <div class="kpi"><label>SOLAR</label><b>${solar}</b> W/m²</div>
+        <div class="kpi"><label>${getIcon('temp')} TEMPERATURE</label><b>${temp}°</b>C</div>
+        <div class="kpi"><label>${getIcon('humidity')} HUMIDITY</label><b>${humidity}%</b></div>
+        <div class="kpi"><label>${getIcon('wind')} WIND</label><b>${wind}</b> km/h</div>
+        <div class="kpi"><label>${getIcon('solar')} SOLAR</label><b>${solar}</b> W/m²</div>
       </div>
       <p class="weather-meta">Source: ${weather.source || 'IMD'} · Updated: ${w.timestamp || 'Just now'} IST</p>
     </section>
   `;
 }
 
+/* ============================================================
+   SAFETY ACTIONS
+   ============================================================ */
 function renderSafetyActions() {
   const el = document.querySelector('#public-safety');
   if (!el) return;
@@ -248,6 +327,9 @@ function renderSafetyActions() {
   `;
 }
 
+/* ============================================================
+   COOLING CENTRES
+   ============================================================ */
 function renderCoolingCentre(ward, weather) {
   const el = document.querySelector('#public-cooling');
   if (!el) return;
@@ -273,7 +355,7 @@ function renderCoolingCentre(ward, weather) {
         }</p>
       </div>
       <a class="btn btn--ghost" href="https://maps.google.com/?q=${zone.lat},${zone.lng}" target="_blank" rel="noopener">
-        OPEN IN MAPS
+        ${getIcon('map')} OPEN IN MAPS
       </a>
     </div>
   `).join('');
@@ -285,7 +367,7 @@ function renderCoolingCentre(ward, weather) {
         ${listHtml}
       </div>
       ${hasLoc ? '' : `
-        <button class="btn btn--ghost detect-location-btn" id="detectLocationBtn2">📍 Detect My Location (sort by distance)</button>
+        <button class="btn btn--ghost detect-location-btn" id="detectLocationBtn2">${getIcon('locate')} Detect My Location (sort by distance)</button>
       `}
     </section>
   `;
@@ -293,6 +375,9 @@ function renderCoolingCentre(ward, weather) {
   document.querySelector('#detectLocationBtn2')?.addEventListener('click', locateUser);
 }
 
+/* ============================================================
+   DATA FETCHING
+   ============================================================ */
 async function fetchWards() {
   const hour = new Date().getHours();
   try {
@@ -329,12 +414,15 @@ async function fetchWeather() {
 function renderAll() {
   const ward = selectedWard();
   renderHeroReadout(ward, state.weather);
-  renderRiskCard(ward);
+  renderRiskExplorer();
   renderWeatherCard(state.weather);
   renderSafetyActions();
   renderCoolingCentre(ward, state.weather);
 }
 
+/* ============================================================
+   TOAST (local copy to avoid circular deps)
+   ============================================================ */
 function showToast(message, type = 'info') {
   const toast = document.querySelector('#toast');
   if (!toast) return;
@@ -369,10 +457,50 @@ function showToast(message, type = 'info') {
   }, 6000);
 }
 
+/* ============================================================
+   SCROLL-TRIGGER REVEALS (GSAP)
+   ============================================================ */
+function initScrollReveals() {
+  if (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined') return;
+  if (isReducedMotion()) return;
+
+  gsap.registerPlugin(ScrollTrigger);
+
+  const sections = document.querySelectorAll('.section');
+  sections.forEach((section, i) => {
+    gsap.from(section, {
+      y: 40,
+      opacity: 0,
+      duration: DURATIONS.medium / 1000,
+      ease: EASINGS.outExpo,
+      scrollTrigger: {
+        trigger: section,
+        start: 'top 80%',
+        toggleActions: 'play none none reverse'
+      }
+    });
+  });
+
+  // Hero text stagger
+  gsap.from('.hero-text > *', {
+    y: 30,
+    opacity: 0,
+    duration: DURATIONS.medium / 1000,
+    ease: EASINGS.outExpo,
+    stagger: 0.12,
+    delay: 0.2
+  });
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
 export async function init() {
   await fetchWards();
   await fetchWeather();
   renderAll();
+  initHeatFieldCanvas();
+  initScrollReveals();
 
   // Start weather polling (60s)
   state._weatherPollTimer = setInterval(fetchWeather, 60 * 1000);
