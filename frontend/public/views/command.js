@@ -4,18 +4,13 @@ import { state, selectedWard } from "../core/state.js";
 import { coolingZones, riskBadge, wardDossier } from "../shared-ui.js";
 
 export function mapView() {
-  const is3d = state.mapMode === "3d";
   return `
     <div class="panel map-panel panel-full">
       <div class="panel-header">
         <div class="panel-title-row">
-          <span class="panel-eyebrow">${is3d ? "MAPLIBRE GL · DELHI NCR" : "LIVE OPENSTREETMAP · DELHI NCR"}</span>
+          <span class="panel-eyebrow">MAPLIBRE GL · DELHI NCR</span>
           <h2 class="panel-title">Heat Risk Intelligence Map</h2>
           <p class="panel-subtitle">Ward-level thermal stress, population exposure and cooling infrastructure</p>
-        </div>
-        <div class="map-switch">
-          <button id="map2dBtn" class="map-switch-btn ${!is3d ? "active" : ""}" type="button">2D MAP</button>
-          <button id="toggle3d" class="map-switch-btn ${is3d ? "active" : ""}" type="button">3D MAP</button>
         </div>
       </div>
       <div class="panel-body" style="padding:0;">
@@ -34,15 +29,15 @@ export function mapView() {
           </div>
           <div class="map-legend">
             <div class="map-legend-title">HEAT RISK</div>
-            <div class="map-legend-item"><span class="map-legend-dot normal"></span> Normal</div>
+            <div class="map-legend-item"><span class="map-legend-dot normal"></span> Low</div>
             <div class="map-legend-item"><span class="map-legend-dot moderate"></span> Moderate</div>
-            <div class="map-legend-item"><span class="map-legend-dot high"></span> High</div>
-            <div class="map-legend-item"><span class="map-legend-dot extreme"></span> Extreme</div>
+            <div class="map-legend-item"><span class="map-legend-dot high"></span> Elevated</div>
+            <div class="map-legend-item"><span class="map-legend-dot extreme"></span> High / Extreme</div>
             <div class="map-legend-item"><span class="map-legend-dot cooling"></span> Cooling Centre</div>
           </div>
         </div>
         <div class="map-caption" style="padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--border-color);">
-          © OpenStreetMap contributors · Ward circles show calculated heat risk · ❄ markers indicate cooling centres and hospitals
+          © OpenFreeMap · Ward circles show calculated heat risk · markers indicate cooling centres and hospitals
         </div>
       </div>
     </div>

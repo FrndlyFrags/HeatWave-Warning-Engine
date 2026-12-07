@@ -79,26 +79,19 @@ window.focusCoolingZone = (wardId) => {
   setTimeout(() => {
     const ward = state.wards.find((w) => w.id === wardId);
 
-    if (ward && state.leafletMap) {
-      state.leafletMap.setView(
-        [ward.lat, ward.lng],
-        14,
-        {
-          animate: true,
-          duration: 1
-        }
-      );
+    if (ward && state.maplibreMap) {
+      state.maplibreMap.flyTo({
+        center: [ward.lng, ward.lat],
+        zoom: 14,
+        essential: true
+      });
     }
   }, 300);
 };
 
 
 function initialiseRealMap() {
-  // Clean up existing maps
-  if (state.leafletMap) {
-    state.leafletMap.remove();
-    state.leafletMap = null;
-  }
+  // Clean up existing map
   if (state.maplibreMap) {
     state.maplibreMap.remove();
     state.maplibreMap = null;
@@ -107,87 +100,8 @@ function initialiseRealMap() {
   const container = document.getElementById("realMap");
   if (!container) return;
 
-  if (state.mapMode === "3d") {
-    initialise3DMap();
-    return;
-  }
-
-  // 2D Map (Leaflet)
-  state.leafletMap = L.map("realMap", {
-    zoomControl: true
-  }).setView([28.6139, 77.209], 11);
-
-  L.tileLayer(
-    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap contributors"
-    }
-  ).addTo(state.leafletMap);
-
-  state.wards.forEach((ward) => {
-    const a = ward.assessment;
-
-    let simulatedHTSI = a.htsi;
-    let simulatedWBGT = a.metrics.wbgt;
-    let simulatedLabel = a.tier.label;
-    let simulatedColor = a.tier.color;
-
-    if (state.heatwaveSimulation) {
-      simulatedHTSI = Math.min(
-        100,
-        Math.round(a.htsi + 25)
-      );
-      simulatedWBGT = Math.min(
-        50,
-        Number(a.metrics.wbgt) + 5
-      );
-      if (simulatedHTSI >= 85) {
-        simulatedLabel = "Extreme";
-        simulatedColor = "#ff1744";
-      } else if (simulatedHTSI >= 65) {
-        simulatedLabel = "High";
-        simulatedColor = "#ff6d00";
-      } else {
-        simulatedLabel = "Moderate";
-        simulatedColor = "#ffc107";
-      }
-    }
-
-    const marker = L.circleMarker(
-      [ward.lat, ward.lng],
-      {
-        radius: state.heatwaveSimulation ? 13 : 10,
-        color: "#ffffff",
-        weight: state.heatwaveSimulation ? 2 : 1,
-        fillColor: simulatedColor,
-        fillOpacity: 0.9
-      }
-    ).addTo(state.leafletMap);
-
-    marker.bindPopup(`
-      <b>${ward.name}</b><br>
-      HTSI: ${simulatedHTSI}/100<br>
-      WBGT: ${simulatedWBGT}°C<br>
-      ${simulatedLabel} risk
-      ${state.heatwaveSimulation ? "<br><br><b>🔥 HEATWAVE SIMULATION</b>" : ""}
-    `);
-
-    marker.on("click", () => {
-      state.selectedWardId = ward.id;
-      if (getWardSelect()) getWardSelect().value = ward.id;
-      render();
-    });
-  });
-
-  coolingZones.forEach((zone) => {
-    const marker = L.marker([zone.lat, zone.lng]).addTo(state.leafletMap);
-    marker.bindPopup(`
-      <b>❄ ${zone.name}</b><br>
-      ${zone.type}<br>
-      <button onclick="window.focusCoolingZone('${zone.wardId}')">Show ward risk</button>
-    `);
-  });
+  // MapLibre GL is the single map (2D Leaflet branch retired).
+  initialise3DMap();
 }
 
 function initialise3DMap() {
@@ -609,25 +523,6 @@ function render() {
     initialiseRealMap();
   } else {
     if (state._mapClockTimer) { clearInterval(state._mapClockTimer); state._mapClockTimer = null; }
-  }
-
-  const map2dBtn = document.querySelector("#map2dBtn");
-  const map3dBtn = document.querySelector("#toggle3d");
-  if (map2dBtn) {
-    map2dBtn.addEventListener("click", () => {
-      state.mapMode = "2d";
-      initialiseRealMap();
-      map2dBtn.classList.add("active");
-      map3dBtn.classList.remove("active");
-    });
-  }
-  if (map3dBtn) {
-    map3dBtn.addEventListener("click", () => {
-      state.mapMode = "3d";
-      initialiseRealMap();
-      map3dBtn.classList.add("active");
-      map2dBtn.classList.remove("active");
-    });
   }
 
   // Header buttons: Simulation, Export, ThermaAI

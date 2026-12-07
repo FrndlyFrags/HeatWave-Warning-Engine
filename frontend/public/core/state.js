@@ -8,9 +8,7 @@ export const state = {
   selectedWardId: "DEL-MCD-064",
   hour: 14,
   currentView: "map",
-  mapMode: "2d", // '2d' | '3d'
   heatwaveSimulation: false,
-  leafletMap: null,
   maplibreMap: null,
   userMarker: null,
   userLocation: null,
