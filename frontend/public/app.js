@@ -87,7 +87,7 @@ window.focusCoolingZone = (wardId) => {
       state.maplibreMap.flyTo({
         center: [ward.lng, ward.lat],
         zoom: 14,
-        essential: true
+        duration: 1200
       });
     }
   }, 300);
