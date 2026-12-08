@@ -21,9 +21,9 @@
   --color-ink-muted: var(--color-ink-2);
 
   /* ── Accent & functional (copper = interactive chrome only) ─────── */
-  --color-accent: oklch(0.66 0.10 48);
+  --color-accent: oklch(0.72 0.17 45);
   --color-accent-ink: var(--color-paper);
-  --color-accent-dim: oklch(0.66 0.10 48 / 0.15);
+  --color-accent-dim: oklch(0.72 0.17 45 / 0.15);
   --color-focus: var(--color-accent);
   --color-success: var(--heat-1);
   --color-cool: oklch(0.78 0.12 225);      /* ice cyan (survives CVD) */

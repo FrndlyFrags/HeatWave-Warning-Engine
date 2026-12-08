@@ -203,12 +203,13 @@ function initialise3DMap() {
 
       state.maplibreMap.addLayer({
         id: "cooling-markers",
-        type: "symbol",
+        type: "circle",
         source: "cooling",
-        layout: {
-          "icon-image": "hospital",
-          "icon-size": 0.8,
-          "icon-allow-overlap": true
+        paint: {
+          "circle-radius": 9,
+          "circle-color": "#4cc9f0",
+          "circle-stroke-color": "#0b1014",
+          "circle-stroke-width": 2
         }
       });
 

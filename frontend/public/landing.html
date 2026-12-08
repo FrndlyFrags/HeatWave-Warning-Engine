@@ -15,9 +15,11 @@
   <link rel="stylesheet" href="/landing.css">
 </head>
 <body>
-  <div id="nojsNotice" style="position:fixed;top:0;left:0;right:0;z-index:9999;background:var(--color-paper-2);color:var(--color-ink);padding:var(--space-lg);font-family:var(--font-body);text-align:center;">
-    This page requires JavaScript to render.
-  </div>
+  <noscript>
+    <div style="position:fixed;top:0;left:0;right:0;z-index:9999;background:var(--color-paper-2);color:var(--color-ink);padding:var(--space-lg);font-family:var(--font-body);text-align:center;">
+      This page requires JavaScript to render.
+    </div>
+  </noscript>
 
   <!-- NAV BANNER -->
   <header class="nav-banner">
@@ -153,8 +155,8 @@
   <div id="toast"></div>
 
   <!-- GSAP + ScrollTrigger (pinned, SRI-verified) -->
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha256-28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" integrity="sha256-ad33c2df9ada8a663c2147357828f980d0b7ca731ef33eb3c6e4f327c3b2cda5" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha256-KAM+RJox68w5blvosTtjFSvwMJQoj7WGcDQyGSe84Ic=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" integrity="sha256-rTPC35raimY8IUc1eCj5gNC3ynMe8z6zxuTzJ8OyzaU=" crossorigin="anonymous"></script>
 
   <script type="module" src="/landing.js"></script>
 </body>

@@ -137,15 +137,15 @@ export function governmentControlCentre() {
                 return `
                   <g class="tier-bar" data-tier="${tier}">
                     <rect x="${40 + i * 70}" y="${y}" width="48" height="${barHeight}" fill="${color}" rx="2"/>
-                    <text x="${64 + i * 70}" y="${y - 8}" class="bar-value" text-anchor="middle" fill="var(--ink-0)">${count}</text>
-                    <text x="${64 + i * 70}" y="138" class="bar-label" text-anchor="middle" fill="var(--ink-1)">T${tier}</text>
+                    <text x="${64 + i * 70}" y="${y - 8}" class="bar-value" text-anchor="middle" fill="var(--color-ink)">${count}</text>
+                    <text x="${64 + i * 70}" y="138" class="bar-label" text-anchor="middle" fill="var(--color-muted)">T${tier}</text>
                   </g>
                 `;
               }).join('')}
               <!-- Y-axis -->
-              <line x1="28" y1="20" x2="28" y2="120" stroke="var(--rule)" stroke-width="1"/>
-              <line x1="28" y1="120" x2="372" y2="120" stroke="var(--rule)" stroke-width="1"/>
-              <text x="10" y="40" class="axis-label" text-anchor="end" fill="var(--ink-1)" font-size="10">Wards</text>
+              <line x1="28" y1="20" x2="28" y2="120" stroke="var(--color-rule)" stroke-width="1"/>
+              <line x1="28" y1="120" x2="372" y2="120" stroke="var(--color-rule)" stroke-width="1"/>
+              <text x="10" y="40" class="axis-label" text-anchor="end" fill="var(--color-muted)" font-size="10">Wards</text>
             </svg>
           </div>
         </div>

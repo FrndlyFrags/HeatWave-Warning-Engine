@@ -20,6 +20,19 @@ body {
   color: var(--color-ink);
   background: var(--color-paper);
   font-weight: 400;
+  position: relative;
+}
+
+/* Ambient thermal glow — warms the flat charcoal so it reads "thermal", not "generic dark dashboard". */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(65rem 42rem at 82% -12%, color-mix(in oklab, var(--color-accent) 26%, transparent), transparent 62%),
+    radial-gradient(52rem 40rem at -8% 108%, color-mix(in oklab, var(--color-cool) 18%, transparent), transparent 60%);
 }
 
 h1, h2, h3 {

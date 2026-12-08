@@ -26,7 +26,9 @@ export function initHeatField(canvas, opts = {}) {
 
   function field(x, y) {
     // x,y in [0,1]. Sample the low-frequency grid with smooth interpolation.
-    const gx = x * (cols - 1), gy = y * (rows - 1);
+    // Clamp to grid bounds: the second noise octave (y*2 - t*0.2) samples below 0.
+    const gx = Math.max(0, Math.min(cols - 1, x * (cols - 1)));
+    const gy = Math.max(0, Math.min(rows - 1, y * (rows - 1)));
     const x0 = Math.floor(gx), y0 = Math.floor(gy);
     const fx = smoothstep(gx - x0), fy = smoothstep(gy - y0);
     const i = (cx, cy) => seed[Math.min(cy, rows - 1) * cols + Math.min(cx, cols - 1)];
