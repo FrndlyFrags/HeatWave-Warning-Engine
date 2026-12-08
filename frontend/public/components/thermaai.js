@@ -130,7 +130,7 @@ export function bindThermaAI() {
 // Render the docked panel HTML (injected by index.html)
 export function renderThermaAIPanel() {
   return `
-    <div id="thermaAI" class="therma-ai-dock" role="complementary" aria-label="ThermaAI Assistant" aria-hidden="true">
+    <div id="thermaAI" class="therma-ai-dock" role="complementary" aria-label="ThermaAI Assistant">
       <button class="therma-ai-button" id="thermaAIButton" aria-expanded="false" aria-controls="thermaAIChat">
         <span class="therma-ai-icon">${getIcon('ai')}</span>
         <span>ThermaAI</span>

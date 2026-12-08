@@ -502,13 +502,4 @@ export async function init() {
 
   // Start weather polling (60s)
   state._weatherPollTimer = setInterval(fetchWeather, 60 * 1000);
-
-  // Ask for location permission on visit
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      handleUserLocation,
-      handleLocationError,
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
-  }
 }

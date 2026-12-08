@@ -398,11 +398,11 @@ function dashboardLayout(viewHtml) {
           <small style="font-size: var(--text-xs); color: var(--text-muted); font-family: var(--font-outlier);">DELHI NCR HEAT COMMAND</small>
         </div>
         <nav class="sidebar-nav" role="navigation" aria-label="Dashboard navigation">
-          <a class="nav-item ${state.currentView === 'map' ? 'active' : ''}" href="#" data-view="map" role="menuitem">${getIcon('map')} Intelligence Map</a>
-          <a class="nav-item ${state.currentView === 'dashboard' ? 'active' : ''}" href="#" data-view="dashboard" role="menuitem">${getIcon('dashboard')} Situation Dashboard</a>
-          <a class="nav-item ${state.currentView === 'logic' ? 'active' : ''}" href="#" data-view="logic" role="menuitem">${getIcon('logic')} Risk Logic</a>
-          <a class="nav-item ${state.currentView === 'resources' ? 'active' : ''}" href="#" data-view="resources" role="menuitem">${getIcon('cooling')} Cooling Resources</a>
-          <a class="nav-item ${state.currentView === 'admin' ? 'active' : ''}" href="#" data-view="admin" role="menuitem">${getIcon('admin')} Command Centre</a>
+          <a class="nav-item ${state.currentView === 'map' ? 'active' : ''}" href="#" data-view="map">${getIcon('map')} Intelligence Map</a>
+          <a class="nav-item ${state.currentView === 'dashboard' ? 'active' : ''}" href="#" data-view="dashboard">${getIcon('dashboard')} Situation Dashboard</a>
+          <a class="nav-item ${state.currentView === 'logic' ? 'active' : ''}" href="#" data-view="logic">${getIcon('logic')} Risk Logic</a>
+          <a class="nav-item ${state.currentView === 'resources' ? 'active' : ''}" href="#" data-view="resources">${getIcon('cooling')} Cooling Resources</a>
+          <a class="nav-item ${state.currentView === 'admin' ? 'active' : ''}" href="#" data-view="admin">${getIcon('admin')} Command Centre</a>
         </nav>
         <div class="sidebar-footer">
           <div class="sidebar-footer-label">LAST UPDATE</div>
