@@ -109,7 +109,6 @@ function renderHeroReadout(ward, weather) {
   const rampPercent = Math.min(100, htsi);
 
   el.innerHTML = `
-    <div class="thermal-readout well">
       <div class="readout-header">
         <span class="readout-label">live thermal readout<span class="label-demo">delhi ncr</span></span>
         <span class="status-dot" style="background:${tier.color || '#22c55e'}"></span>
@@ -149,7 +148,6 @@ function renderHeroReadout(ward, weather) {
         <span class="alert-text">${getTierAction(tier.level)}</span>
       </div>
       ` : ''}
-    </div>
   `;
 
   // Animate numbers on first render
@@ -212,14 +210,14 @@ function renderRiskExplorer() {
           ${getIcon('locate')} Detect My Location
         </button>
       </div>
-      <div class="ward-list" role="list" aria-label="Wards by heat risk">
+      <div class="ward-list" role="tablist" aria-label="Wards by heat risk">
         ${wards.map((ward, idx) => {
           const a = ward.assessment;
           const tier = a?.tier || {};
           const htsi = a?.htsi || 0;
           const isSelected = ward.id === state.selectedWardId;
           return `
-            <article class="ward-row ${isSelected ? 'selected' : ''}" data-ward-id="${ward.id}" tabindex="0" role="listitem" aria-selected="${isSelected}">
+            <article class="ward-row ${isSelected ? 'selected' : ''}" data-ward-id="${ward.id}" tabindex="0" role="tab" aria-selected="${isSelected}">
               <div class="ward-rank">${idx + 1}</div>
               <div class="ward-info">
                 <div class="ward-name">${ward.name}</div>
