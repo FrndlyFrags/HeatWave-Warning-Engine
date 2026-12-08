@@ -1091,8 +1091,8 @@ body {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
-.heat-alert.critical { border-left: 4px solid var(--danger); }
-.heat-alert.warning { border-left: 4px solid var(--warning); }
+.heat-alert.critical { border-color: color-mix(in oklab, var(--danger) 45%, var(--border-color)); background: color-mix(in oklab, var(--danger) 5%, var(--color-paper)); }
+.heat-alert.warning { border-color: color-mix(in oklab, var(--warning) 45%, var(--border-color)); background: color-mix(in oklab, var(--warning) 5%, var(--color-paper)); }
 
 .alert-severity {
   width: 100px;
@@ -2066,14 +2066,6 @@ body {
   box-shadow: 0 25px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   position: relative;
   overflow: hidden;
-}
-
-.admin-auth-card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, #ff5a36, #ffb000, transparent);
 }
 
 .admin-auth-icon {
